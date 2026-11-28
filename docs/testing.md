@@ -227,6 +227,21 @@ rules for `/watch/[id]` and the Tools monitor.
 
 **Update this test when:** the live-watch payload or viewer list contract changes.
 
+### `lib/ably/token.test.ts`
+
+**Protects:** `POST /api/ably/token` — signed TokenRequest with `room:*`
+(publish / subscribe / presence) and the 30-minute TTL no matter what the
+client asks for; clientId from JSON, form body, or query; clientId charset and
+length; 503 `online_unavailable` when the key is missing or the kill switch is
+off; per-IP and per-clientId 429s; CORS (no Origin and our site allowed, other
+origins refused).
+
+**Update this test when:** the token contract with the mobile app changes
+(also update [ably-token.md](ably-token.md)).
+
+**Do not “fix” the test if:** a client can widen its capability or TTL, or a
+wildcard clientId gets through.
+
 ---
 
 ## Not in this layer (yet)

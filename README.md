@@ -70,6 +70,7 @@ See [docs/testing.md](docs/testing.md).
 | `/podium` | System AI podium |
 | `/tools` | Password-gated Tools (dataset ops + **Live watch** monitor). `/merge` redirects here |
 | `/watch/[id]` | Read-only live scoreboard (phone-published relay) |
+| `POST /api/ably/token` | Ably TokenRequest for the mobile app's online multiplayer ([docs/ably-token.md](docs/ably-token.md)) |
 | `/f-lab` | Password-gated Jose formula lab (open in local `next dev`) |
 | `/how-to-use` | How the pad and exports fit together |
 | `/changelog` | In-app release notes |
@@ -79,6 +80,11 @@ Local live-watch setup: see the phone repo `docs/live-watch.md`.
 Production shares live in Upstash Redis (`UPSTASH_REDIS_REST_URL` +
 `UPSTASH_REDIS_REST_TOKEN`, or the `KV_REST_API_*` aliases). Without those,
 Vercel lambdas cannot list or update the same live match.
+
+Online multiplayer (mobile app) needs `ABLY_API_KEY` from an Ably app on the
+Free package. Without it, `POST /api/ably/token` answers `503
+online_unavailable`. See [docs/ably-token.md](docs/ably-token.md) and
+`.env.example` for every server env var.
 
 `/tools` and `/f-lab` are gated in production (`MERGE_PASSWORD`,
 `F_LAB_PASSWORD`). Local `next dev` skips the gate.
@@ -93,7 +99,7 @@ In-app navigation uses React 19 `<ViewTransition>` plus Next
 ## Layout
 
 ```
-app/                      App Router — root layout, providers, (site) pages, live-watch API
+app/                      App Router — root layout, providers, (site) pages, live-watch + Ably token API
 modules/
   NewMatch/               Live notepad shell
   Play/                   Bot table (setup, seats, chain, scorepad)
@@ -110,6 +116,7 @@ lib/
   analytics/              Export parse, datasets, selectors, Jose, history, compare
   play/                   Bot engine, tiles, chain layout (no React)
   liveWatch/              Relay types, store, HTTP helpers
+  ably/                   Ably token endpoint (capability, clientId checks, rate limit)
   joseLab/                Formula compute + lab fixtures
   devGate/                Cookie / env gates
   navTransition.ts        Path rank + forward/back transition types
@@ -168,6 +175,7 @@ the README stays a how-to-run guide.
 | [docs/joses-coefficient.md](docs/joses-coefficient.md) | Jose's Coefficient formula, calibration, 20 scenarios |
 | [docs/imports-and-datasets.md](docs/imports-and-datasets.md) | Export tables, `db_meta`, dataset storage keys |
 | [docs/testing.md](docs/testing.md) | What each unit suite protects |
+| [docs/ably-token.md](docs/ably-token.md) | `POST /api/ably/token` contract, Ably setup, Free-package limits |
 
 Keep Jose in sync with `lib/analytics/joseCoefficient.ts` and the mobile app
 `olympus-dominoes-app/src/domain/joseCoefficient.ts`.
@@ -175,7 +183,8 @@ Keep Jose in sync with `lib/analytics/joseCoefficient.ts` and the mobile app
 ## Notes
 
 - No account or cloud sync for scorepads or datasets. Live-watch relay is the
-  exception (Redis).
+  exception (Redis). Online multiplayer relays through Ably and stores nothing
+  here.
 - Clearing site data wipes the notepad (`olympus-match`) and imported datasets.
 - Winners / mode labels follow the same language-independent conventions as
   the mobile export where applicable.
