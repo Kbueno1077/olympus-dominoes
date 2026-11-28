@@ -81,10 +81,12 @@ Production shares live in Upstash Redis (`UPSTASH_REDIS_REST_URL` +
 `UPSTASH_REDIS_REST_TOKEN`, or the `KV_REST_API_*` aliases). Without those,
 Vercel lambdas cannot list or update the same live match.
 
-Online multiplayer (mobile app) needs `ABLY_API_KEY` from an Ably app on the
-Free package. Without it, `POST /api/ably/token` answers `503
-online_unavailable`. See [docs/ably-token.md](docs/ably-token.md) and
-`.env.example` for every server env var.
+Online multiplayer (mobile app) reads the Ably key from the Vercel Connect
+connector `ably/olympus-dominoes` (no env var). The connector must be linked to
+this project's environments; otherwise `POST /api/ably/token` answers `503
+online_unavailable`. Local dev: `vercel link` + `vercel env pull` (OIDC token).
+See [docs/ably-token.md](docs/ably-token.md); `.env.example` lists the other
+server env vars.
 
 `/tools` and `/f-lab` are gated in production (`MERGE_PASSWORD`,
 `F_LAB_PASSWORD`). Local `next dev` skips the gate.

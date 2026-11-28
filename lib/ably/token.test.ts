@@ -1,7 +1,9 @@
+import { getToken } from "@vercel/connect";
 import { ErrorInfo } from "ably";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetRateLimitForTests, takeRateLimit } from "./rateLimit";
 import {
+  ABLY_CONNECTOR,
   ABLY_RATE_LIMIT,
   ABLY_TOKEN_CAPABILITY,
   ABLY_TOKEN_TTL_MS,
@@ -11,7 +13,10 @@ import {
   isValidAblyClientId,
 } from "./token";
 
+vi.mock("@vercel/connect", () => ({ getToken: vi.fn() }));
+
 const TEST_KEY = "appId.keyId:not-a-real-secret";
+const mockGetToken = vi.mocked(getToken);
 const URL_BASE = "https://olympus-dominoes.kbueno-studio.com/api/ably/token";
 
 let ipSeq = 0;
@@ -50,7 +55,9 @@ function expectedCapability(): Record<string, string[]> {
 }
 
 beforeEach(() => {
-  vi.stubEnv("ABLY_API_KEY", TEST_KEY);
+  mockGetToken.mockReset();
+  mockGetToken.mockResolvedValue(TEST_KEY);
+  vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("ABLY_TOKENS_ENABLED", "");
 });
 
@@ -104,6 +111,9 @@ describe("POST /api/ably/token", () => {
     expect(typeof body.timestamp).toBe("number");
     expect(capabilityOf(body)).toEqual(expectedCapability());
     expect(JSON.stringify(body)).not.toContain("not-a-real-secret");
+    expect(mockGetToken).toHaveBeenCalledWith(ABLY_CONNECTOR, {
+      subject: { type: "app" },
+    });
   });
 
   it("reads clientId from an Ably authUrl form body", async () => {
@@ -145,14 +155,31 @@ describe("POST /api/ably/token", () => {
     expect(big.status).toBe(400);
   });
 
-  it("returns 503 online_unavailable when the key is missing", async () => {
-    vi.stubEnv("ABLY_API_KEY", "");
+  it("returns 503 online_unavailable when Vercel Connect has no key for us", async () => {
+    mockGetToken.mockRejectedValue(
+      Object.assign(new Error("project not linked"), { status: 403, code: "forbidden" })
+    );
     const res = await handleAblyTokenRequest(postJson({ clientId: "player_1" }));
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({
       error: "online_unavailable",
       reason: "not_configured",
     });
+  });
+
+  it("returns 503 when the connector credential is not an Ably API key", async () => {
+    mockGetToken.mockResolvedValue("some-bearer-token");
+    const res = await handleAblyTokenRequest(postJson({ clientId: "player_1" }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).reason).toBe("not_configured");
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
+      "some-bearer-token"
+    );
+  });
+
+  it("does not ask Vercel Connect for invalid requests", async () => {
+    await handleAblyTokenRequest(postJson({ clientId: "*" }));
+    expect(mockGetToken).not.toHaveBeenCalled();
   });
 
   it("returns 503 online_unavailable when the kill switch is off", async () => {

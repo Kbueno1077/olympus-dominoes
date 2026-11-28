@@ -1,6 +1,18 @@
 import { ErrorInfo, Rest, type TokenRequest } from "ably";
+import { getToken } from "@vercel/connect";
 import { NextResponse } from "next/server";
 import { takeRateLimit } from "./rateLimit";
+
+/**
+ * Vercel Connect API-key connector holding the Ably key. Linked to the
+ * project per environment; on Vercel the SDK authenticates with the
+ * deployment's OIDC token and caches the key in-process until it nears expiry.
+ */
+export const ABLY_CONNECTOR = "ably/olympus-dominoes";
+const ABLY_CONNECT_PARAMS = { subject: { type: "app" } } as const;
+
+/** Ably API key shape: `appId.keyId:secret`. */
+const ABLY_API_KEY_PATTERN = /^[^.:\s]+\.[^.:\s]+:\S+$/;
 
 /** Online multiplayer rooms only. `room:*` also matches `room:K7QF:…`. */
 export const ABLY_TOKEN_CAPABILITY = JSON.stringify({
@@ -154,6 +166,36 @@ export function ablyTokenOptions(req: Request): NextResponse {
   return withCors(new NextResponse(null, { status: 204 }), origin);
 }
 
+/** Null when Connect can't hand out the key (not linked, no OIDC token, …). */
+async function getAblyApiKey(): Promise<string | null> {
+  let credential: string;
+  try {
+    credential = await getToken(ABLY_CONNECTOR, ABLY_CONNECT_PARAMS);
+  } catch (err) {
+    const { name, status, code, message } = err as {
+      name?: string;
+      status?: number;
+      code?: string;
+      message?: string;
+    };
+    console.error("[ably/token] Vercel Connect getToken failed", {
+      name,
+      status,
+      code,
+      message,
+    });
+    return null;
+  }
+  const key = credential.trim();
+  if (!ABLY_API_KEY_PATTERN.test(key)) {
+    console.error(
+      `[ably/token] ${ABLY_CONNECTOR} did not return an Ably API key (appId.keyId:secret)`
+    );
+    return null;
+  }
+  return key;
+}
+
 export async function createAblyTokenRequest(
   apiKey: string,
   clientId: string
@@ -214,7 +256,7 @@ export async function handleAblyTokenRequest(req: Request): Promise<NextResponse
   }
 
   if (!isAblyTokensEnabled()) return unavailable(req, "disabled");
-  const apiKey = process.env.ABLY_API_KEY?.trim();
+  const apiKey = await getAblyApiKey();
   if (!apiKey) return unavailable(req, "not_configured");
 
   try {

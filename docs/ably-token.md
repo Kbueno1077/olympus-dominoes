@@ -4,6 +4,11 @@ The mobile app's online mode relays game messages through [Ably](https://ably.co
 This site only signs short-lived Ably tokens; it stores nothing. Code:
 `app/api/ably/token/route.ts` → `lib/ably/token.ts`.
 
+The Ably API key never sits in env vars or code. It lives in the Vercel
+Connect connector `ably/olympus-dominoes` (an API-key connector), and the
+route reads it at request time with
+`getToken("ably/olympus-dominoes", { subject: { type: "app" } })`.
+
 ## Contract
 
 `POST /api/ably/token` (also accepts `GET`, Ably's `authUrl` default)
@@ -20,7 +25,7 @@ Anything else the client sends (`ttl`, `capability`, …) is ignored.
 | 400 | `{ error: "invalid_client_id" \| "invalid_body" }` | App bug |
 | 403 | `{ error: "origin_not_allowed" }` | Browser page from another site |
 | 429 | `{ error: "rate_limited", retryAfterSec }` + `Retry-After` | Slow down |
-| 503 | `{ error: "online_unavailable", reason, message }` | Show "online play unavailable". `reason`: `not_configured`, `disabled`, `ably_limit` |
+| 503 | `{ error: "online_unavailable", reason, message }` | Show "online play unavailable". `reason`: `not_configured` (Vercel Connect gave no usable Ably key), `disabled`, `ably_limit` |
 | 500 | `{ error: "token_failed" }` | Unexpected; logged |
 
 Token rules (server-fixed):
@@ -39,6 +44,25 @@ const ably = new Ably.Realtime({
   clientId, // stable random id per install, e.g. a UUID
 });
 ```
+
+## Credential: Vercel Connect
+
+- For an API-key connector, `getToken` returns the stored Ably key
+  (`appId.keyId:secret`) as a string. The route checks that shape before
+  signing; anything else is a 503 `not_configured` (logged without the value).
+- On Vercel, the SDK authenticates with the deployment's OIDC token
+  (`x-vercel-oidc-token` / `VERCEL_OIDC_TOKEN`). No env var to set.
+- Caching: the SDK keeps an in-process cache (100 entries, keyed by connector
+  + params) and reuses the key until it is within 30 s of the `expiresAt`
+  Connect returns, then fetches again. Warm instances call Connect about once
+  per expiry window, far under Connect's 200 requests/min per team limit. No
+  extra caching or refresh code is needed.
+- Failures (connector missing → 404 `not_found`, project or environment not
+  linked → 403 `forbidden`, no OIDC token locally) become 503
+  `not_configured`; the log names the Connect error, never the key.
+- Rotating the Ably key: update the connector (dashboard or
+  `vercel connect update`); instances pick it up when their cached copy
+  expires, or on the next cold start.
 
 ## Abuse protection
 
@@ -73,15 +97,39 @@ here, the endpoint answers 503 `ably_limit`.
 
 ## Setup
 
-1. Sign up at [ably.com](https://ably.com/sign-up) (Free package, no card).
-2. Create an app (e.g. `olympus-dominoes`).
-3. App → **API Keys**: create a key with only **Publish**, **Subscribe**,
-   **Presence**, restricted to channels `room:*` (tokens can never exceed the
-   key's rights). Copy the full key `appId.keyId:secret`.
-4. Vercel → project → Settings → Environment Variables: add `ABLY_API_KEY`
-   (Production, and Preview if wanted). Mark it Sensitive.
-5. Redeploy (Deployments → latest → Redeploy) so the function sees the key.
-6. Check: `curl -X POST https://olympus-dominoes.kbueno-studio.com/api/ably/token -d clientId=test_player`
-   returns JSON with a `mac`.
+Already done: Ably app on the Free package, and the Vercel Connect connector
+`ably/olympus-dominoes` holding its key. Remaining (no secret is pasted
+anywhere):
 
-Local dev: put `ABLY_API_KEY` in `.env.local` (see `.env.example`).
+1. Link the connector to this project for the environments that serve the
+   endpoint. Dashboard: Connect → `ably/olympus-dominoes` → Projects. Or, from
+   a linked checkout: `vercel connect attach ably/olympus-dominoes -e production -e preview -e development`.
+   `attach -e` replaces the link's environment list, so name every one you
+   want. `vercel connect list` shows what this project can use.
+2. Make sure OIDC is on: Project → Settings → Security → **Secure Backend
+   Access with OIDC Federation**.
+3. Merge the PR / redeploy production so the new route ships.
+4. Check: `curl -X POST https://olympus-dominoes.kbueno-studio.com/api/ably/token -d clientId=test_player`
+   returns JSON with a `mac`. A 503 `not_configured` means step 1 or 2 is
+   missing; Vercel runtime logs show the Connect error.
+
+Optional hardening in the Ably dashboard (edit the existing key, no copying):
+limit it to **Publish**, **Subscribe**, **Presence** on channels `room:*`.
+Tokens can never exceed the key's rights.
+
+## Local dev
+
+No Ably key locally either. The SDK uses a development OIDC token:
+
+```bash
+npx vercel login
+npx vercel link        # once; writes .vercel/project.json (gitignored)
+npx vercel env pull    # writes VERCEL_OIDC_TOKEN to .env.local (gitignored)
+npm run dev
+```
+
+The connector must be linked for the **development** environment (step 1).
+The development token lasts about 12 hours; `@vercel/oidc` refreshes it
+through the Vercel CLI login and `.vercel/project.json`, or re-run
+`vercel env pull`.
+Unit tests mock `@vercel/connect` and need none of this.
