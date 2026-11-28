@@ -14,10 +14,20 @@ const ABLY_CONNECT_PARAMS = { subject: { type: "app" } } as const;
 /** Ably API key shape: `appId.keyId:secret`. */
 const ABLY_API_KEY_PATTERN = /^[^.:\s]+\.[^.:\s]+:\S+$/;
 
-/** Online multiplayer rooms only. `room:*` also matches `room:K7QF:…`. */
-export const ABLY_TOKEN_CAPABILITY = JSON.stringify({
-  "room:*": ["publish", "subscribe", "presence"],
-});
+/**
+ * `room:*` is the shared table. `hand:<clientId>:<roomCode>` is one player's
+ * private hand: only that client may subscribe, anyone may publish, and guests
+ * trust only messages whose Ably-set clientId is the host's. Ably unions
+ * overlapping resources, so the owner can also publish to its own channel.
+ * The clientId charset has no `:` or `*`, so it can't add segments.
+ */
+export function ablyTokenCapability(clientId: string): string {
+  return JSON.stringify({
+    "room:*": ["publish", "subscribe", "presence"],
+    [`hand:${clientId}:*`]: ["subscribe"],
+    "hand:*": ["publish"],
+  });
+}
 
 /** Ably recommends at least 10 minutes; the SDK renews via authUrl. */
 export const ABLY_TOKEN_TTL_MS = 30 * 60 * 1000;
@@ -203,7 +213,7 @@ export async function createAblyTokenRequest(
   const rest = new Rest({ key: apiKey });
   return rest.auth.createTokenRequest({
     clientId,
-    capability: ABLY_TOKEN_CAPABILITY,
+    capability: ablyTokenCapability(clientId),
     ttl: ABLY_TOKEN_TTL_MS,
   });
 }

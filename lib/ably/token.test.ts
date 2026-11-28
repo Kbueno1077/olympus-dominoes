@@ -5,8 +5,8 @@ import { resetRateLimitForTests, takeRateLimit } from "./rateLimit";
 import {
   ABLY_CONNECTOR,
   ABLY_RATE_LIMIT,
-  ABLY_TOKEN_CAPABILITY,
   ABLY_TOKEN_TTL_MS,
+  ablyTokenCapability,
   ablyTokenOptions,
   handleAblyTokenRequest,
   isAblyLimitError,
@@ -50,8 +50,8 @@ function capabilityOf(body: { capability: string }): Record<string, string[]> {
   );
 }
 
-function expectedCapability(): Record<string, string[]> {
-  return capabilityOf({ capability: ABLY_TOKEN_CAPABILITY });
+function expectedCapability(clientId: string): Record<string, string[]> {
+  return capabilityOf({ capability: ablyTokenCapability(clientId) });
 }
 
 beforeEach(() => {
@@ -96,7 +96,7 @@ describe("isAblyLimitError", () => {
 });
 
 describe("POST /api/ably/token", () => {
-  it("returns a signed TokenRequest scoped to room:* with a short TTL", async () => {
+  it("returns a signed TokenRequest scoped to room:* and its own hand with a short TTL", async () => {
     const res = await handleAblyTokenRequest(postJson({ clientId: "player_1" }));
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
@@ -109,7 +109,11 @@ describe("POST /api/ably/token", () => {
     expect(typeof body.mac).toBe("string");
     expect(typeof body.nonce).toBe("string");
     expect(typeof body.timestamp).toBe("number");
-    expect(capabilityOf(body)).toEqual(expectedCapability());
+    expect(capabilityOf(body)).toEqual({
+      "room:*": ["presence", "publish", "subscribe"],
+      "hand:player_1:*": ["subscribe"],
+      "hand:*": ["publish"],
+    });
     expect(JSON.stringify(body)).not.toContain("not-a-real-secret");
     expect(mockGetToken).toHaveBeenCalledWith(ABLY_CONNECTOR, {
       subject: { type: "app" },
@@ -125,7 +129,7 @@ describe("POST /api/ably/token", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.clientId).toBe("form_player");
-    expect(capabilityOf(body)).toEqual(expectedCapability());
+    expect(capabilityOf(body)).toEqual(expectedCapability("form_player"));
     expect(body.ttl).toBe(ABLY_TOKEN_TTL_MS);
   });
 
@@ -256,5 +260,17 @@ describe("takeRateLimit", () => {
     expect(takeRateLimit("k", 1, 1_000, 0).ok).toBe(true);
     expect(takeRateLimit("k", 1, 1_000, 500)).toEqual({ ok: false, retryAfterSec: 1 });
     expect(takeRateLimit("k", 1, 1_000, 1_000).ok).toBe(true);
+  });
+});
+
+describe("ablyTokenCapability", () => {
+  it("lets each client subscribe only to its own hand channels", () => {
+    const a = JSON.parse(ablyTokenCapability("alice_1"));
+    const b = JSON.parse(ablyTokenCapability("bob_22"));
+    expect(Object.keys(a).sort()).toEqual(["hand:*", "hand:alice_1:*", "room:*"]);
+    expect(a["hand:alice_1:*"]).toEqual(["subscribe"]);
+    expect(a["hand:*"]).toEqual(["publish"]);
+    expect(b).not.toHaveProperty("hand:alice_1:*");
+    expect(b["hand:bob_22:*"]).toEqual(["subscribe"]);
   });
 });

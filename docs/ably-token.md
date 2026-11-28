@@ -30,10 +30,46 @@ Anything else the client sends (`ttl`, `capability`, …) is ignored.
 
 Token rules (server-fixed):
 
-- Capability `{"room:*": ["publish", "subscribe", "presence"]}`. `room:*`
-  matches `room:K7QF` and deeper names such as `room:K7QF:hand:abc`, but not
-  `room` itself or any other channel (Ably answers `40160`).
+- Capability for a client `<clientId>`:
+
+  ```json
+  {
+    "room:*": ["publish", "subscribe", "presence"],
+    "hand:<clientId>:*": ["subscribe"],
+    "hand:*": ["publish"]
+  }
+  ```
+
 - TTL 30 minutes. The SDK fetches a fresh token from `authUrl` before expiry.
+
+### Channels
+
+| Channel | Who reads | Who writes | Use |
+|---------|-----------|------------|-----|
+| `room:<roomCode>` (and deeper `room:…` names) | everyone | everyone | Lobby, public table, presence |
+| `hand:<clientId>:<roomCode>` | only `<clientId>` | anyone (guests trust only the host) | That player's private hand |
+
+- The host sends each player's hand to `hand:<thatClientId>:<roomCode>`.
+  Guests subscribe to their own `hand:<myClientId>:<roomCode>` and **drop any
+  message whose `clientId` is not the host's**. Ably stamps `clientId` from the
+  publisher's token and rejects a mismatched one (`40012`), so it can't be
+  forged.
+- Another player can attach to your hand channel, but only in `publish` mode;
+  Ably delivers nothing to them. Your own hand channel attaches with
+  `publish`, `message_subscribe`, `presence_subscribe` (Ably unions the
+  overlapping `hand:*` and `hand:<you>:*` resources). No presence on hand
+  channels.
+- Any channel outside `room:*` and `hand:*` is refused (`40160`). Bare
+  `hand:<clientId>` (no room segment) only grants publish.
+- The clientId charset has no `:` or `*`, so a clientId can't add channel
+  segments or wildcards.
+- Free-package budget: each 4-player match uses up to 5 concurrent channels
+  (1 room + 4 hands), so the 500-channel limit is about 100 matches at once.
+
+Checked against Ably's [capability docs](https://ably.com/docs/auth/capabilities)
+(trailing `*` replaces one or more whole segments) and on Ably's test sandbox
+(owner receives the host's message; another client gets mode `publish` and
+receives nothing; forged clientId → `40012`).
 
 App side:
 
@@ -114,7 +150,9 @@ anywhere):
    missing; Vercel runtime logs show the Connect error.
 
 Optional hardening in the Ably dashboard (edit the existing key, no copying):
-limit it to **Publish**, **Subscribe**, **Presence** on channels `room:*`.
+limit it to **Publish**, **Subscribe**, **Presence** on channels
+`room:*,hand:*`. Leaving out `hand:*` would silently strip hand rights from
+every token, because a token gets only what its key allows.
 Tokens can never exceed the key's rights.
 
 ## Local dev
