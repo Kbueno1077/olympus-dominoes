@@ -21,6 +21,8 @@
     "@mui/utils": "^5.17.1",
     "@upstash/redis": "^1.38.4",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/connect": "^2.9.6",
+    "ably": "^2.30.0",
     "autoprefixer": "10.4.17",
     "clsx": "^2.1.1",
     "framer-motion": "^11.3.4",
