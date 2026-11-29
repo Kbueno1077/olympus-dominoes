@@ -54,9 +54,12 @@ const en = {
   heroTitle: "Keep score, not arguments",
   heroSubtitle:
     "A clean scorepad for Cuban dominoes. Set the table, tally each hand, and let the app call the winner.",
+  featurePlayersKicker: "Table",
   featurePlayers: "2 to 4 players",
+  featureModesKicker: "Play",
   featureModes: "Partners or free for all",
-  featureLocal: "Active match kept in this browser",
+  featureLocalKicker: "Record",
+  featureLocal: "Stays in this browser",
   readyTitle: "What do you want to do?",
   readyBody:
     "Play a full table against bots, or keep score for a live mesa with the notepad.",
@@ -69,6 +72,9 @@ const en = {
   playWithBotsBody:
     "Deal real tiles and play Cuban dominoes against bots on this device.",
   playWithBotsCta: "Play with Bots",
+  playWithBotsContinueBody:
+    "Pick up where you left off. The table stays until you end the match.",
+  playWithBotsContinueCta: "Continue with bots",
   scoreNotepad: "Score notepad",
   scoreNotepadBody:
     "Keep score for a live table — names, hands, and a running total. No bots.",
@@ -1176,6 +1182,14 @@ const en = {
   playConfigNav: "Go to",
   playConfigAria: "Open settings",
   playCloseConfig: "Close settings",
+  playLeaveAria: "Leave the table",
+  playLeaveTitle: "Leave this table",
+  playEndMatch: "End match",
+  playEndMatchBody:
+    "Closes this game. The next time you play, you start a new table.",
+  playPauseMatch: "Close without ending",
+  playPauseMatchBody:
+    "Goes home and keeps this game. Play with Bots brings you back to this table.",
   playNowPlaying: "Now playing",
   playBotSpeed: "Bot thinking",
   playAnimSpeed: "Animation",
@@ -1223,9 +1237,12 @@ const es = {
   heroTitle: "Anota los puntos, no las discusiones",
   heroSubtitle:
     "Una libreta limpia para el dominó cubano. Arma la mesa, anota cada mano y deja que la app cante al ganador.",
+  featurePlayersKicker: "Mesa",
   featurePlayers: "De 2 a 4 jugadores",
-  featureModes: "En parejas o todos contra todos",
-  featureLocal: "La partida activa se guarda en este navegador",
+  featureModesKicker: "Juego",
+  featureModes: "Parejas o todos contra todos",
+  featureLocalKicker: "Partida",
+  featureLocal: "Se queda en este navegador",
   readyTitle: "¿Qué quieres hacer?",
   readyBody:
     "Juega una mesa completa contra bots, o anota una mesa en vivo con la libreta.",
@@ -1238,6 +1255,9 @@ const es = {
   playWithBotsBody:
     "Reparte fichas de verdad y juega dominó cubano contra bots en este dispositivo.",
   playWithBotsCta: "Jugar vs bots",
+  playWithBotsContinueBody:
+    "Sigue donde la dejaste. La mesa se queda hasta que termines la partida.",
+  playWithBotsContinueCta: "Continuar vs bots",
   scoreNotepad: "Libreta de puntos",
   scoreNotepadBody:
     "Anota una mesa en vivo — nombres, manos y total. Sin bots.",
@@ -2356,6 +2376,14 @@ const es = {
   playConfigDebug: "Registro de mano",
   playConfigNav: "Ir a",
   playConfigAria: "Abrir ajustes",
+  playLeaveAria: "Salir de la mesa",
+  playLeaveTitle: "Salir de esta mesa",
+  playEndMatch: "Terminar partida",
+  playEndMatchBody:
+    "Cierra este juego. La próxima vez empiezas una mesa nueva.",
+  playPauseMatch: "Cerrar sin terminar",
+  playPauseMatchBody:
+    "Va al inicio y guarda este juego. Jugar vs bots te devuelve a esta mesa.",
   playCloseConfig: "Cerrar ajustes",
   playNowPlaying: "En juego",
   playBotSpeed: "Pensamiento del bot",

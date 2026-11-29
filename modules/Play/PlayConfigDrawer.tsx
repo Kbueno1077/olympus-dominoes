@@ -2,7 +2,6 @@
 
 import { LANGUAGES } from "@/i18n/translations";
 import { useTranslation } from "@/i18n/useTranslation";
-import { useHasMounted } from "@/hooks/useHasMounted";
 import type { BotBrainId } from "@/lib/play/botBrain";
 import type { GameLogEntry } from "@/lib/play/types";
 import PlayLog from "@/modules/Play/PlayLog";
@@ -10,23 +9,16 @@ import PlayPaceSliders from "@/modules/Play/PlayPaceSliders";
 import {
   animLevelFromMs,
   botLevelFromMs,
+  paceSpeedLabelKey,
 } from "@/modules/Play/paceLevels";
 import { pressableRowSx, pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
-import { useMatchStore } from "@/lib/matchStore";
-import BarChartOutlined from "@mui/icons-material/BarChartOutlined";
-import CallMergeOutlined from "@mui/icons-material/CallMergeOutlined";
-import ScienceOutlined from "@mui/icons-material/ScienceOutlined";
-import LockOutlined from "@mui/icons-material/LockOutlined";
 import CheckOutlined from "@mui/icons-material/CheckOutlined";
 import CloseIcon from "@mui/icons-material/Close";
-import CompareArrowsOutlined from "@mui/icons-material/CompareArrowsOutlined";
-import EmojiEventsOutlined from "@mui/icons-material/EmojiEventsOutlined";
-import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
-import HomeOutlined from "@mui/icons-material/HomeOutlined";
-import LeaderboardOutlined from "@mui/icons-material/LeaderboardOutlined";
+import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
 import SmartToyOutlined from "@mui/icons-material/SmartToyOutlined";
+import SpeedOutlined from "@mui/icons-material/SpeedOutlined";
+import TranslateOutlined from "@mui/icons-material/TranslateOutlined";
 import {
   Accordion,
   AccordionDetails,
@@ -39,12 +31,11 @@ import {
   ListItemIcon,
   ListItemText,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { navTransitionTypes } from "@/lib/navTransition";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import {
   useEffect,
   useMemo,
@@ -83,7 +74,42 @@ type Props = {
   debugLog?: PlayDebugLogControls | null;
 };
 
-type ConfigSection = "pace" | "difficulty" | "debug" | "nav" | "language";
+type ConfigSection = "pace" | "difficulty" | "debug" | "language";
+
+function SectionHeading({
+  icon,
+  title,
+  caption,
+}: {
+  icon: ReactNode;
+  title: string;
+  caption?: string;
+}) {
+  return (
+    <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+      <Box
+        sx={{
+          color: "primary.main",
+          display: "flex",
+          flexShrink: 0,
+          "& .MuiSvgIcon-root": { fontSize: 20 },
+        }}
+      >
+        {icon}
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+          {title}
+        </Typography>
+        {caption ? (
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {caption}
+          </Typography>
+        ) : null}
+      </Box>
+    </Stack>
+  );
+}
 
 const accordionSx = {
   before: {
@@ -127,16 +153,11 @@ export default function PlayConfigDrawer({
     language: string;
     setLanguage: (code: string) => void;
   };
-  const pathname = usePathname();
-  const hasMounted = useHasMounted();
-  const isGameStarted = useMatchStore((s) => s.isGameStarted);
-  const matchInProgress = hasMounted && isGameStarted;
-
   const defaultSection: ConfigSection = pace
     ? "pace"
     : botBrain
       ? "difficulty"
-      : "nav";
+      : "language";
   const [expanded, setExpanded] = useState<ConfigSection | false>(defaultSection);
 
   useEffect(() => {
@@ -148,12 +169,12 @@ export default function PlayConfigDrawer({
     () =>
       [
         {
-          id: "table_sense" as const,
-          label: t("playBotBrainTableSense"),
-        },
-        {
           id: "pimc" as const,
           label: t("playBotBrainPimc"),
+        },
+        {
+          id: "table_sense" as const,
+          label: t("playBotBrainTableSense"),
         },
       ] satisfies { id: BotBrainId; label: string }[],
     [t]
@@ -161,75 +182,6 @@ export default function PlayConfigDrawer({
 
   const selectedDifficulty = difficultyOptions.find(
     (option) => option.id === botBrain?.id
-  );
-
-  const navItems = useMemo(
-    () => [
-      {
-        href: "/",
-        label: t("dashboard"),
-        match: (p: string) => p === "/",
-        Icon: HomeOutlined,
-      },
-      {
-        href: "/play",
-        label: t("navPlay"),
-        match: (p: string) => p.startsWith("/play"),
-        Icon: SmartToyOutlined,
-      },
-      {
-        href: "/match",
-        label: t("navMatch"),
-        match: (p: string) => p.startsWith("/match"),
-        inProgress: matchInProgress,
-        Icon: EditNoteOutlined,
-      },
-      {
-        href: "/history",
-        label: t("historyNav"),
-        match: (p: string) => p.startsWith("/history"),
-        Icon: HistoryOutlined,
-      },
-      {
-        href: "/leaderboard",
-        label: t("leaderboardNav"),
-        match: (p: string) => p === "/leaderboard" || p.startsWith("/leaderboard/"),
-        Icon: LeaderboardOutlined,
-      },
-      {
-        href: "/stats",
-        label: t("statsNav"),
-        match: (p: string) => p === "/stats" || p.startsWith("/stats/"),
-        Icon: BarChartOutlined,
-      },
-      {
-        href: "/compare",
-        label: t("compareNav"),
-        match: (p: string) => p.startsWith("/compare"),
-        Icon: CompareArrowsOutlined,
-      },
-      {
-        href: "/podium",
-        label: t("podiumNav"),
-        match: (p: string) => p === "/podium" || p.startsWith("/podium/"),
-        Icon: EmojiEventsOutlined,
-      },
-      {
-        href: "/tools",
-        label: t("mergeNav"),
-        match: (p: string) => p === "/tools" || p.startsWith("/tools/"),
-        Icon: CallMergeOutlined,
-        gated: true,
-      },
-      {
-        href: "/f-lab",
-        label: t("fLabNav"),
-        match: (p: string) => p === "/f-lab" || p.startsWith("/f-lab/"),
-        Icon: ScienceOutlined,
-        gated: true,
-      },
-    ],
-    [t, matchInProgress]
   );
 
   const handleSection =
@@ -285,14 +237,16 @@ export default function PlayConfigDrawer({
             {t("playConfigSubtitle")}
           </Typography>
         </Box>
-        <IconButton
-          onPointerDown={tapFeedback}
-          onClick={onClose}
-          aria-label={t("playCloseConfig")}
-          sx={{ ...pressableSx, flexShrink: 0 }}
-        >
-          <CloseIcon />
-        </IconButton>
+        <Tooltip title={t("playCloseConfig")}>
+          <IconButton
+            onPointerDown={tapFeedback}
+            onClick={onClose}
+            aria-label={t("playCloseConfig")}
+            sx={{ ...pressableSx, flexShrink: 0 }}
+          >
+            <CloseIcon />
+          </IconButton>
+        </Tooltip>
       </Stack>
 
       <Box
@@ -323,16 +277,11 @@ export default function PlayConfigDrawer({
               expandIcon={<ExpandMoreIcon />}
               sx={accordionSx.summary}
             >
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  {t("playConfigPace")}
-                </Typography>
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  {t("playBotSpeed")} · {botLevelFromMs(pace.botDelayMs)}
-                  {" · "}
-                  {t("playAnimSpeed")} · {animLevelFromMs(pace.animMs)}
-                </Typography>
-              </Box>
+              <SectionHeading
+                icon={<SpeedOutlined />}
+                title={t("playConfigPace")}
+                caption={`${t("playBotSpeed")} · ${t(paceSpeedLabelKey(botLevelFromMs(pace.botDelayMs)))} · ${t("playAnimSpeed")} · ${t(paceSpeedLabelKey(animLevelFromMs(pace.animMs)))}`}
+              />
             </AccordionSummary>
             <AccordionDetails sx={accordionSx.details}>
               <PlayPaceSliders
@@ -356,14 +305,11 @@ export default function PlayConfigDrawer({
               expandIcon={<ExpandMoreIcon />}
               sx={accordionSx.summary}
             >
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  {t("playConfigBotBrain")}
-                </Typography>
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  {selectedDifficulty?.label ?? t("playBotBrainPimc")}
-                </Typography>
-              </Box>
+              <SectionHeading
+                icon={<SmartToyOutlined />}
+                title={t("playConfigBotBrain")}
+                caption={selectedDifficulty?.label ?? t("playBotBrainPimc")}
+              />
             </AccordionSummary>
             <AccordionDetails sx={accordionSx.details}>
               <Stack spacing={1}>
@@ -460,9 +406,10 @@ export default function PlayConfigDrawer({
               expandIcon={<ExpandMoreIcon />}
               sx={accordionSx.summary}
             >
-              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                {t("playConfigDebug")}
-              </Typography>
+              <SectionHeading
+                icon={<ReceiptLongOutlined />}
+                title={t("playConfigDebug")}
+              />
             </AccordionSummary>
             <AccordionDetails sx={accordionSx.details}>
               <PlayLog
@@ -476,84 +423,6 @@ export default function PlayConfigDrawer({
 
         <Accordion
           disableGutters
-          expanded={expanded === "nav"}
-          onChange={handleSection("nav")}
-          sx={accordionSx.before}
-        >
-          <AccordionSummary
-            expandIcon={<ExpandMoreIcon />}
-            sx={accordionSx.summary}
-          >
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              {t("playConfigNav")}
-            </Typography>
-          </AccordionSummary>
-          <AccordionDetails sx={{ ...accordionSx.details, px: 0.75 }}>
-            <List disablePadding dense>
-              {navItems.map((item) => {
-                const active = item.match(pathname);
-                const Icon = item.Icon;
-                return (
-                  <ListItemButton
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    transitionTypes={navTransitionTypes(pathname, item.href)}
-                    onPointerDown={tapFeedback}
-                    onClick={onClose}
-                    sx={{
-                      ...pressableRowSx,
-                      borderRadius: 1,
-                      py: 1,
-                      borderLeft: "3px solid",
-                      borderColor: active
-                        ? "primary.main"
-                        : item.inProgress
-                          ? (theme) => alpha(theme.palette.secondary.main, 0.55)
-                          : "transparent",
-                      backgroundColor: active
-                        ? (theme) => alpha(theme.palette.primary.main, 0.07)
-                        : "transparent",
-                    }}
-                  >
-                    <ListItemIcon
-                      sx={{
-                        minWidth: 36,
-                        color: active ? "primary.main" : "text.secondary",
-                      }}
-                    >
-                      <Icon sx={{ fontSize: 20 }} />
-                    </ListItemIcon>
-                    <ListItemText
-                      primary={item.label}
-                      secondary={
-                        item.inProgress && !active
-                          ? t("navMatchInProgress")
-                          : null
-                      }
-                      primaryTypographyProps={{
-                        fontWeight: active ? 700 : 500,
-                        fontSize: 14,
-                      }}
-                      secondaryTypographyProps={{
-                        fontSize: 11,
-                        color: "text.secondary",
-                      }}
-                    />
-                    {"gated" in item && item.gated ? (
-                      <LockOutlined
-                        sx={{ fontSize: 16, color: "text.secondary", ml: 0.5 }}
-                      />
-                    ) : null}
-                  </ListItemButton>
-                );
-              })}
-            </List>
-          </AccordionDetails>
-        </Accordion>
-
-        <Accordion
-          disableGutters
           expanded={expanded === "language"}
           onChange={handleSection("language")}
           sx={accordionSx.before}
@@ -562,14 +431,11 @@ export default function PlayConfigDrawer({
             expandIcon={<ExpandMoreIcon />}
             sx={accordionSx.summary}
           >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                {t("language")}
-              </Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {languageName}
-              </Typography>
-            </Box>
+            <SectionHeading
+              icon={<TranslateOutlined />}
+              title={t("language")}
+              caption={languageName}
+            />
           </AccordionSummary>
           <AccordionDetails sx={{ ...accordionSx.details, px: 0.75 }}>
             <List disablePadding dense>

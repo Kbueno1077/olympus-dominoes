@@ -1,25 +1,21 @@
 "use client";
 
+import DominoTile from "@/components/DominoTile";
 import type { BotBrainId } from "@/lib/play/botBrain";
 import type { DominoSetId, DrawRuleId, PlayModeId } from "@/lib/play/types";
-import {
-  formatIcon,
-  formatLabelFromPlayModeId,
-  tileSetFromDominoSetId,
-  tileSetIcon,
-} from "@/lib/analytics/modeFormat";
-import {
-  FORMAT_SECTION_ICON,
-  MODE_SECTION_ICON,
-  ModeFormatIcon,
-  ModeFormatToggleLabel,
-  TARGET_SECTION_ICON,
-} from "@/modules/Analytics/ModeFormatMark";
 import { useTranslation } from "@/i18n/useTranslation";
 import PlayPaceSliders from "@/modules/Play/PlayPaceSliders";
 import { pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
-import CheckOutlined from "@mui/icons-material/CheckOutlined";
+import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import FlagOutlined from "@mui/icons-material/FlagOutlined";
+import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
+import LooksTwoOutlined from "@mui/icons-material/LooksTwoOutlined";
+import PeopleOutlined from "@mui/icons-material/PeopleOutlined";
+import PersonOutlined from "@mui/icons-material/PersonOutlined";
+import RestartAltOutlined from "@mui/icons-material/RestartAltOutlined";
+import SwapHorizOutlined from "@mui/icons-material/SwapHorizOutlined";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import {
   Accordion,
   AccordionDetails,
@@ -111,77 +107,224 @@ function drawRuleCopy(
   }
 }
 
-const BOT_SECTION_ICON = "mdi:robot-outline";
-const DRAW_SECTION_ICON = "mdi:shuffle-variant";
-const PACE_SECTION_ICON = "mdi:timer-outline";
+const choiceButtonSx = {
+  width: "100%",
+  minWidth: 0,
+  minHeight: 76,
+  px: 1,
+  py: 1.25,
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 0.75,
+  textTransform: "none",
+  fontWeight: 600,
+  lineHeight: 1.2,
+  border: "1px solid",
+  borderColor: "divider",
+  borderRadius: "14px !important",
+  color: "text.primary",
+  backgroundColor: "background.paper",
+  WebkitTapHighlightColor: "transparent",
+  "&:hover": {
+    backgroundColor: (theme: Theme) => alpha(theme.palette.grey[600], 0.08),
+  },
+  "&.Mui-selected": {
+    color: "text.primary",
+    borderColor: "primary.main",
+    backgroundColor: (theme: Theme) => alpha(theme.palette.primary.main, 0.08),
+    fontWeight: 700,
+    "&:hover": {
+      backgroundColor: (theme: Theme) =>
+        alpha(theme.palette.primary.main, 0.12),
+    },
+  },
+  "& .choice-icon": {
+    color: "text.secondary",
+    display: "flex",
+  },
+  "&.Mui-selected .choice-icon": {
+    color: "primary.main",
+  },
+} as const;
 
-const setupChoiceGroupSx = {
+/** Separate tiles, not a joined segmented control, so each one is a full tap. */
+function choiceGroupSx(columns: { xs: string; sm?: string }) {
+  return {
+    display: "grid",
+    width: "100%",
+    gap: 1,
+    gridTemplateColumns: {
+      xs: columns.xs,
+      sm: columns.sm ?? columns.xs,
+    },
+    "& .MuiToggleButtonGroup-grouped": {
+      "&:not(:first-of-type)": {
+        marginLeft: 0,
+        borderLeft: "1px solid",
+        borderLeftColor: "divider",
+      },
+    },
+    "& .MuiToggleButton-root": choiceButtonSx,
+  };
+}
+
+const pairGroupSx = choiceGroupSx({ xs: "1fr 1fr" });
+const formatGroupSx = choiceGroupSx({
+  xs: "repeat(3, minmax(0, 1fr))",
+});
+const drawGroupSx = choiceGroupSx({
+  xs: "1fr 1fr",
+  sm: "repeat(4, minmax(0, 1fr))",
+});
+
+const presetGroupSx = {
   display: "flex",
   flexWrap: "nowrap",
   gap: 1,
   width: "100%",
-  "& .MuiToggleButton-root": {
-    flex: "1 1 0",
-    minWidth: 0,
-    minHeight: 40,
-    gap: 0.75,
-    px: 1.25,
-    py: 0.875,
-    border: "1px solid",
-    borderColor: (theme: Theme) => alpha(theme.palette.text.secondary, 0.16),
-    borderRadius: "10px !important",
-    color: "text.secondary",
-    backgroundColor: "background.default",
+  "& .MuiToggleButtonGroup-grouped": {
     "&:not(:first-of-type)": {
+      marginLeft: 0,
       borderLeft: "1px solid",
-      borderLeftColor: (theme: Theme) =>
-        alpha(theme.palette.text.secondary, 0.16),
-      ml: 0,
+      borderLeftColor: "divider",
     },
-    "&:hover": {
-      backgroundColor: (theme: Theme) =>
-        alpha(theme.palette.primary.main, 0.07),
-    },
-    "&.Mui-selected": {
-      color: "primary.dark",
-      borderColor: "primary.main",
-      backgroundColor: (theme: Theme) =>
-        alpha(theme.palette.primary.main, 0.12),
-      fontWeight: 700,
-      "&:hover": {
-        backgroundColor: (theme: Theme) =>
-          alpha(theme.palette.primary.main, 0.16),
-      },
-    },
+  },
+  "& .MuiToggleButton-root": {
+    ...choiceButtonSx,
+    flex: "1 1 0",
+    width: "auto",
+    fontSize: 16,
   },
 };
 
 function SetupSection({
-  icon,
   label,
   children,
 }: {
-  icon: string;
   label: string;
   children: ReactNode;
 }) {
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 1 }}>
-        <Box sx={{ color: "primary.main", display: "inline-flex" }}>
-          <ModeFormatIcon icon={icon} />
-        </Box>
-        <Typography
-          variant="overline"
-          component="p"
-          sx={{ color: "primary.dark", lineHeight: 1.2 }}
-        >
-          {label}
-        </Typography>
-      </Stack>
+      <Typography
+        variant="overline"
+        component="p"
+        sx={{ color: "text.secondary", lineHeight: 1.2, mb: 1 }}
+      >
+        {label}
+      </Typography>
       {children}
     </Box>
   );
+}
+
+function ChoiceFace({
+  icon,
+  label,
+  hint,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <Stack
+      spacing={0.6}
+      alignItems="center"
+      sx={{ minWidth: 0, width: "100%" }}
+    >
+      <Box
+        className="choice-icon"
+        sx={{ "& .MuiSvgIcon-root": { fontSize: 22 } }}
+      >
+        {icon}
+      </Box>
+      <Typography
+        component="span"
+        variant="body2"
+        sx={{ fontWeight: "inherit", lineHeight: 1.25, textWrap: "balance" }}
+      >
+        {label}
+      </Typography>
+      {hint ? (
+        <Typography
+          component="span"
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            fontWeight: 500,
+            lineHeight: 1.35,
+            textWrap: "balance",
+          }}
+        >
+          {hint}
+        </Typography>
+      ) : null}
+    </Stack>
+  );
+}
+
+function modeChoiceIcon(id: PlayModeId) {
+  switch (id) {
+    case "1v1":
+      return <PersonOutlined />;
+    case "2v2":
+      return <GroupsOutlined />;
+    case "ffa4":
+      return <PeopleOutlined />;
+    default: {
+      const _exhaustive: never = id;
+      return _exhaustive;
+    }
+  }
+}
+
+function drawRuleIcon(id: DrawRuleId) {
+  switch (id) {
+    case "classic":
+      return <FlagOutlined />;
+    case "wash":
+      return <RestartAltOutlined />;
+    case "gambler":
+      return <LooksTwoOutlined />;
+    case "reversed":
+      return <SwapHorizOutlined />;
+    default: {
+      const _exhaustive: never = id;
+      return _exhaustive;
+    }
+  }
+}
+
+function brainIcon(id: BotBrainId) {
+  switch (id) {
+    case "classic":
+    case "table_sense":
+      return <VisibilityOutlined />;
+    case "pimc":
+      return <AccountTreeOutlined />;
+    default: {
+      const _exhaustive: never = id;
+      return _exhaustive;
+    }
+  }
+}
+
+function brainHintKey(id: BotBrainId): string {
+  switch (id) {
+    case "classic":
+      return "playBotBrainClassicBlurb";
+    case "table_sense":
+      return "playBotBrainTableSenseBlurb";
+    case "pimc":
+      return "playBotBrainPimcBlurb";
+    default: {
+      const _exhaustive: never = id;
+      return _exhaustive;
+    }
+  }
 }
 
 function setRuleKeys(setId: DominoSetId): string[] {
@@ -247,8 +390,8 @@ export default function PlaySetup({
   const difficultyOptions = useMemo(
     () =>
       [
-        { id: "table_sense" as const, label: t("playBotBrainTableSense") },
         { id: "pimc" as const, label: t("playBotBrainPimc") },
+        { id: "table_sense" as const, label: t("playBotBrainTableSense") },
       ] satisfies { id: BotBrainId; label: string }[],
     [t]
   );
@@ -282,26 +425,15 @@ export default function PlaySetup({
   return (
     <Card
       sx={{
-        p: { xs: 2.25, sm: 3.25, md: 4 },
+        p: { xs: 2, sm: 3 },
         width: "100%",
         maxWidth: { xs: "100%", sm: 720, md: 960, lg: 1040 },
         mx: "auto",
-        background: `linear-gradient(165deg, ${alpha("#FDF8EE", 0.98)} 0%, ${alpha("#F0E4CF", 0.95)} 100%)`,
-        border: (theme) => `1px solid ${alpha(theme.palette.grey[600], 0.18)}`,
       }}
     >
-      <Stack spacing={{ xs: 2.25, md: 2.75 }}>
+      <Stack spacing={{ xs: 2.5, md: 3 }}>
         <Box>
-          <Typography
-            variant="h4"
-            sx={{
-              fontFamily: (theme) => theme.typography.h2.fontFamily,
-              fontWeight: 700,
-              letterSpacing: "-0.02em",
-              color: "primary.dark",
-              fontSize: { xs: "1.65rem", sm: "1.85rem", md: "2.1rem" },
-            }}
-          >
+          <Typography variant="h3" sx={{ color: "text.primary" }}>
             {t("playSetupTitle")}
           </Typography>
           <Typography
@@ -324,34 +456,45 @@ export default function PlaySetup({
             alignItems: "start",
           }}
         >
-          <SetupSection icon={MODE_SECTION_ICON} label={t("mode")}>
+          <SetupSection label={t("mode")}>
             <ToggleButtonGroup
               exclusive
               fullWidth
-              size="small"
               value={setId}
               onChange={(_e, next) => next && onSet(next)}
-              sx={setupChoiceGroupSx}
+              sx={pairGroupSx}
             >
               <ToggleButton
                 value="double_nine"
                 aria-label={t("tileSetOption", { n: "55" })}
               >
-                <ModeFormatToggleLabel
-                  icon={tileSetIcon(tileSetFromDominoSetId("double_nine"))}
-                >
-                  {t("tileSetOption", { n: "55" })}
-                </ModeFormatToggleLabel>
+                <ChoiceFace
+                  icon={
+                    <DominoTile
+                      top={9}
+                      bottom={9}
+                      size={16}
+                      orientation="horizontal"
+                    />
+                  }
+                  label={t("tileSetOption", { n: "55" })}
+                />
               </ToggleButton>
               <ToggleButton
                 value="double_six"
                 aria-label={t("tileSetOption", { n: "28" })}
               >
-                <ModeFormatToggleLabel
-                  icon={tileSetIcon(tileSetFromDominoSetId("double_six"))}
-                >
-                  {t("tileSetOption", { n: "28" })}
-                </ModeFormatToggleLabel>
+                <ChoiceFace
+                  icon={
+                    <DominoTile
+                      top={6}
+                      bottom={6}
+                      size={16}
+                      orientation="horizontal"
+                    />
+                  }
+                  label={t("tileSetOption", { n: "28" })}
+                />
               </ToggleButton>
             </ToggleButtonGroup>
 
@@ -390,11 +533,13 @@ export default function PlaySetup({
                       spacing={1}
                       alignItems="flex-start"
                     >
-                      <CheckOutlined
+                      <Box
                         sx={{
-                          fontSize: 15,
-                          mt: "2px",
-                          color: "primary.main",
+                          width: 5,
+                          height: 5,
+                          mt: "6px",
+                          borderRadius: "50%",
+                          bgcolor: "text.disabled",
                           flexShrink: 0,
                         }}
                       />
@@ -411,14 +556,13 @@ export default function PlaySetup({
             </Accordion>
           </SetupSection>
 
-          <SetupSection icon={FORMAT_SECTION_ICON} label={t("format")}>
+          <SetupSection label={t("format")}>
             <ToggleButtonGroup
               exclusive
               fullWidth
-              size="small"
               value={modeId}
               onChange={(_e, next) => next && onMode(next)}
-              sx={setupChoiceGroupSx}
+              sx={formatGroupSx}
             >
               {MODE_IDS.map((id) => (
                 <ToggleButton
@@ -426,17 +570,13 @@ export default function PlaySetup({
                   value={id}
                   aria-label={t(modeTitleKey(id))}
                 >
-                  <ModeFormatToggleLabel
-                    icon={formatIcon(formatLabelFromPlayModeId(id))}
-                  >
-                    {t(modeTitleKey(id))}
-                  </ModeFormatToggleLabel>
+                  <ChoiceFace icon={modeChoiceIcon(id)} label={t(modeTitleKey(id))} />
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
           </SetupSection>
 
-          <SetupSection icon={TARGET_SECTION_ICON} label={t("playFirstToLabel")}>
+          <SetupSection label={t("playFirstToLabel")}>
             <Stack
               direction="row"
               spacing={1}
@@ -452,7 +592,7 @@ export default function PlaySetup({
                   if (next !== null) onMaxPoints(next);
                 }}
                 aria-label={t("playFirstToLabel")}
-                sx={{ ...setupChoiceGroupSx, flex: 3, minWidth: 0 }}
+                sx={{ ...presetGroupSx, flex: 3, minWidth: 0 }}
               >
                 {TARGETS.map((preset) => (
                   <ToggleButton key={preset} value={preset}>
@@ -479,71 +619,79 @@ export default function PlaySetup({
                   }
                 }}
                 sx={{
-                  flex: 1.1,
-                  minWidth: 72,
+                  flex: 1.15,
+                  minWidth: 84,
                   "& .MuiOutlinedInput-root": {
-                    minHeight: 40,
+                    minHeight: 76,
+                    height: "100%",
+                    borderRadius: "14px",
                     backgroundColor: (theme: Theme) =>
                       isPresetTarget
-                        ? theme.palette.background.default
+                        ? theme.palette.background.paper
                         : alpha(theme.palette.primary.main, 0.08),
                   },
                   "& .MuiOutlinedInput-notchedOutline": {
                     borderColor: (theme: Theme) =>
                       isPresetTarget
-                        ? alpha(theme.palette.text.secondary, 0.16)
+                        ? theme.palette.divider
                         : theme.palette.primary.main,
+                  },
+                  "& .MuiOutlinedInput-input": {
+                    fontWeight: 700,
+                    fontSize: 16,
                   },
                 }}
               />
             </Stack>
           </SetupSection>
 
-          <SetupSection icon={BOT_SECTION_ICON} label={t("playConfigBotBrain")}>
+          <SetupSection label={t("playConfigBotBrain")}>
             <ToggleButtonGroup
               exclusive
               fullWidth
-              size="small"
               value={botBrain}
               onChange={(_e, next) => next && onBotBrain(next)}
-              sx={setupChoiceGroupSx}
+              sx={pairGroupSx}
             >
               {difficultyOptions.map((option) => (
                 <ToggleButton key={option.id} value={option.id}>
-                  {option.label}
+                  <ChoiceFace
+                    icon={brainIcon(option.id)}
+                    label={option.label}
+                    hint={t(brainHintKey(option.id))}
+                  />
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
           </SetupSection>
         </Box>
 
-        <SetupSection icon={DRAW_SECTION_ICON} label={t("playDrawRule")}>
+        <SetupSection label={t("playDrawRule")}>
           <ToggleButtonGroup
             exclusive
             fullWidth
-            size="small"
             value={drawRule}
             onChange={(_e, next) => next && onDrawRule(next)}
-            sx={{ ...setupChoiceGroupSx, flexWrap: "wrap" }}
+            sx={drawGroupSx}
           >
             {DRAW_RULE_IDS.map((id) => {
               const { titleKey } = drawRuleCopy(id);
               return (
                 <ToggleButton key={id} value={id}>
-                  {t(titleKey)}
+                  <ChoiceFace icon={drawRuleIcon(id)} label={t(titleKey)} />
                 </ToggleButton>
               );
             })}
           </ToggleButtonGroup>
           <Typography
-            variant="caption"
-            sx={{ color: "text.secondary", display: "block", mt: 1 }}
+            variant="body2"
+            sx={{ color: "text.secondary", display: "block", mt: 1.25 }}
           >
-            {t(selectedDraw.titleKey)} — {t(selectedDraw.bodyKey)}
+            {t(selectedDraw.bodyKey)}
           </Typography>
         </SetupSection>
 
-        <SetupSection icon={PACE_SECTION_ICON} label={t("playConfigPace")}>
+        <SetupSection label={t("playConfigPace")}>
           <PlayPaceSliders
             botDelayMs={botDelayMs}
             onBotDelay={onBotDelay}
@@ -555,16 +703,13 @@ export default function PlaySetup({
         <Button
           variant="contained"
           size="large"
+          fullWidth
           onPointerDown={tapFeedback}
           onClick={onStart}
           sx={{
             ...pressableSx,
-            py: 1.35,
+            minHeight: 52,
             fontWeight: 700,
-            letterSpacing: "0.02em",
-            alignSelf: { md: "stretch" },
-            boxShadow: (theme) =>
-              `0 10px 24px -12px ${alpha(theme.palette.primary.main, 0.8)}`,
           }}
         >
           {t("playDealMatch")}
