@@ -31,7 +31,9 @@ import type {
 import PlayChain from "@/modules/Play/PlayChain";
 import PlayHand from "@/modules/Play/PlayHand";
 import PlayLeftoverCorner from "@/modules/Play/PlayLeftoverCorner";
+import { clearPlaySession, readPlaySession, writePlaySession } from "@/lib/play/playSession";
 import PlayConfigDrawer from "@/modules/Play/PlayConfigDrawer";
+import PlayLeaveDialog from "@/modules/Play/PlayLeaveDialog";
 import PlayNotesDrawer from "@/modules/Play/PlayNotesDrawer";
 import PlayOpenerDialog from "@/modules/Play/PlayOpenerDialog";
 import PlaySeat from "@/modules/Play/PlaySeat";
@@ -52,17 +54,20 @@ import AutoModeOutlined from "@mui/icons-material/AutoModeOutlined";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
 import SortOutlined from "@mui/icons-material/SortOutlined";
 import SwapHorizOutlined from "@mui/icons-material/SwapHorizOutlined";
+import LogoutOutlined from "@mui/icons-material/LogoutOutlined";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import {
   Box,
   Button,
   IconButton,
   Stack,
+  Tooltip,
   Typography,
   useMediaQuery,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { AnimatePresence, motion } from "framer-motion";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -125,6 +130,9 @@ export default function PlayGame() {
   const [setId, setSetId] = useState<DominoSetId>("double_nine");
   const [maxPoints, setMaxPoints] = useState(150);
   const [drawRule, setDrawRule] = useState<DrawRuleId>("classic");
+  const router = useRouter();
+  const [hydrated, setHydrated] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [match, setMatch] = useState<MatchSnapshot | null>(null);
   const setPlayTableActive = useMatchStore((s) => s.setPlayTableActive);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -164,9 +172,33 @@ export default function PlayGame() {
   matchRef.current = match;
 
   useEffect(() => {
+    const saved = readPlaySession();
+    if (saved) {
+      setMatch(saved.match);
+      setBotBrain(saved.botBrain);
+      setBotDelayMs(saved.botDelayMs);
+      setAnimMs(saved.animMs);
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !match) return;
+    writePlaySession({ match, botBrain, botDelayMs, animMs });
+  }, [hydrated, match, botBrain, botDelayMs, animMs]);
+
+  useEffect(() => {
     setPlayTableActive(!!match);
     return () => setPlayTableActive(false);
   }, [match, setPlayTableActive]);
+
+  const pauseMatch = useCallback(() => {
+    if (match) {
+      writePlaySession({ match, botBrain, botDelayMs, animMs });
+    }
+    setLeaveOpen(false);
+    router.push("/", { transitionTypes: ["nav-back"] });
+  }, [animMs, botBrain, botDelayMs, match, router]);
 
   const seatAnchorRefs = useRef<Partial<Record<SeatPos, HTMLElement | null>>>(
     {}
@@ -190,6 +222,20 @@ export default function PlayGame() {
     passFlashSignalRef.current = null;
     setPassFlash(null);
   }, [clearPassFlashTimer]);
+
+  const endMatch = useCallback(() => {
+    clearPlaySession();
+    setLeaveOpen(false);
+    setNotesOpen(false);
+    setConfigOpen(false);
+    setMatch(null);
+    setSelectedId(null);
+    setBusy(false);
+    setPendingFlight(null);
+    setFlight(null);
+    dismissPassFlash();
+    router.push("/", { transitionTypes: ["nav-back"] });
+  }, [dismissPassFlash, router]);
 
   const showPassFlash = useCallback(
     (seatIndex: number, nameKey: string) => {
@@ -612,6 +658,10 @@ export default function PlayGame() {
     dismissPassFlash();
     setMatch(startNextGame(match));
   };
+
+  if (!hydrated) {
+    return <Box sx={{ flex: 1, minHeight: 0 }} />;
+  }
 
   if (!match || !game) {
     return (
@@ -1236,6 +1286,11 @@ export default function PlayGame() {
                     justifyContent="center"
                     sx={{ flexShrink: 0 }}
                   >
+                    <Tooltip
+                      title={
+                        autoPass ? t("playAutoPassOn") : t("playAutoPassOff")
+                      }
+                    >
                     <IconButton
                       size="small"
                       aria-label={
@@ -1263,6 +1318,9 @@ export default function PlayGame() {
                     >
                       <AutoModeOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
                     </IconButton>
+                    </Tooltip>
+                    <Tooltip title={t("playOrganizeHand")}>
+                    <span style={{ display: "inline-flex" }}>
                     <IconButton
                       size="small"
                       aria-label={t("playOrganizeHand")}
@@ -1287,6 +1345,15 @@ export default function PlayGame() {
                     >
                       <SortOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
                     </IconButton>
+                    </span>
+                    </Tooltip>
+                    <Tooltip
+                      title={
+                        rearrangeMode
+                          ? t("playRearrangeOn")
+                          : t("playRearrangeOff")
+                      }
+                    >
                     <IconButton
                       size="small"
                       aria-label={
@@ -1320,6 +1387,7 @@ export default function PlayGame() {
                     >
                       <SwapHorizOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
                     </IconButton>
+                    </Tooltip>
                     <Button
                       size="small"
                       variant="contained"
@@ -1349,7 +1417,7 @@ export default function PlayGame() {
                     </Button>
                   </Stack>
 
-                  {/* Right: Settings — Notebook */}
+                  {/* Right: Notebook — Settings — Leave */}
                   <Stack
                     direction="row"
                     spacing={0.45}
@@ -1357,24 +1425,7 @@ export default function PlayGame() {
                     justifyContent="flex-end"
                     sx={{ flex: "1 1 0", minWidth: 0 }}
                   >
-                    <IconButton
-                      size="small"
-                      aria-label={t("playConfigAria")}
-                      onPointerDown={tapFeedback}
-                      onClick={() => setConfigOpen(true)}
-                      sx={{
-                        ...pressableSx,
-                        ...actionIconSx,
-                        color: "#1A120C",
-                        backgroundColor: "#FBF5E9",
-                        border: `1px solid ${alpha("#FBF5E9", 0.7)}`,
-                        "&:hover": {
-                          backgroundColor: "#FFFBF3",
-                        },
-                      }}
-                    >
-                      <SettingsOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
-                    </IconButton>
+                    <Tooltip title={t("playScorepad")}>
                     <IconButton
                       size="small"
                       aria-label={t("playScorepad")}
@@ -1393,6 +1444,47 @@ export default function PlayGame() {
                     >
                       <MenuBookOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
                     </IconButton>
+                    </Tooltip>
+                    <Tooltip title={t("playConfigAria")}>
+                    <IconButton
+                      size="small"
+                      aria-label={t("playConfigAria")}
+                      onPointerDown={tapFeedback}
+                      onClick={() => setConfigOpen(true)}
+                      sx={{
+                        ...pressableSx,
+                        ...actionIconSx,
+                        color: "#1A120C",
+                        backgroundColor: "#FBF5E9",
+                        border: `1px solid ${alpha("#FBF5E9", 0.7)}`,
+                        "&:hover": {
+                          backgroundColor: "#FFFBF3",
+                        },
+                      }}
+                    >
+                      <SettingsOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
+                    </IconButton>
+                    </Tooltip>
+                    <Tooltip title={t("playLeaveAria")}>
+                    <IconButton
+                      size="small"
+                      aria-label={t("playLeaveAria")}
+                      onPointerDown={tapFeedback}
+                      onClick={() => setLeaveOpen(true)}
+                      sx={{
+                        ...pressableSx,
+                        ...actionIconSx,
+                        color: "#FBF5E9",
+                        backgroundColor: "#B4542F",
+                        border: "1px solid #8C3E20",
+                        "&:hover": {
+                          backgroundColor: "#C4653C",
+                        },
+                      }}
+                    >
+                      <LogoutOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
+                    </IconButton>
+                    </Tooltip>
                   </Stack>
                 </Stack>
               </Box>
@@ -1493,15 +1585,13 @@ export default function PlayGame() {
         open={notesOpen}
         onClose={() => setNotesOpen(false)}
         match={match}
-        onEndGame={() => {
-          setNotesOpen(false);
-          setMatch(null);
-          setSelectedId(null);
-          setBusy(false);
-          setPendingFlight(null);
-          setFlight(null);
-          dismissPassFlash();
-        }}
+      />
+
+      <PlayLeaveDialog
+        open={leaveOpen}
+        onClose={() => setLeaveOpen(false)}
+        onEndMatch={endMatch}
+        onLeave={pauseMatch}
       />
 
       <PlayConfigDrawer
