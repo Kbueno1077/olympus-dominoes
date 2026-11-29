@@ -15,7 +15,6 @@ import { useHasMounted } from "@/hooks/useHasMounted";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useMatchStore } from "@/lib/matchStore";
 import { readPlaySession } from "@/lib/play/playSession";
-import ExpandMore from "@mui/icons-material/ExpandMore";
 import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
 import PhoneIphoneOutlined from "@mui/icons-material/PhoneIphoneOutlined";
@@ -25,7 +24,6 @@ import {
   Box,
   Button,
   Card,
-  Collapse,
   Container,
   IconButton,
   Stack,
@@ -80,22 +78,12 @@ const SPLIT_SIDES = [
     title: "homeAppTitle",
     icon: PhoneIphoneOutlined,
     blurb: "homeAppBulletScore",
-    bullets: [
-      "homeAppBulletConcurrent",
-      "homeAppBulletHistory",
-      "homeAppBulletExport",
-    ],
   },
   {
     id: "web",
     title: "homeWebTitle",
     icon: LanguageOutlined,
     blurb: "homeWebBulletAnalytics",
-    bullets: [
-      "homeWebBulletSingleGame",
-      "homeWebBulletThrowaway",
-      "homeWebBulletSourceOfTruth",
-    ],
   },
 ];
 
@@ -543,7 +531,6 @@ function HowItWorks({ t }) {
 }
 
 function AppVsWebDetails({ t }) {
-  const [openId, setOpenId] = useState(null);
   const [qr, setQr] = useState(null);
   const hasMounted = useHasMounted();
   const apkHref = androidApkHref(
@@ -567,19 +554,9 @@ function AppVsWebDetails({ t }) {
         }}
       >
         {SPLIT_SIDES.map((side) => {
-          const open = openId === side.id;
           const Icon = side.icon;
           return (
-            <Card
-              key={side.id}
-              sx={{
-                p: 2,
-                borderColor: (theme) =>
-                  open
-                    ? alpha(theme.palette.primary.main, 0.28)
-                    : "divider",
-              }}
-            >
+            <Card key={side.id} sx={{ p: 2 }}>
               <Stack
                 direction="row"
                 spacing={1}
@@ -615,54 +592,6 @@ function AppVsWebDetails({ t }) {
                   apkHref={apkHref}
                 />
               </Box>
-              <Button
-                onClick={() => setOpenId(open ? null : side.id)}
-                aria-expanded={open}
-                endIcon={
-                  <ExpandMore
-                    sx={{
-                      fontSize: 18,
-                      transform: open ? "rotate(180deg)" : "none",
-                      transition: "transform 160ms ease",
-                    }}
-                  />
-                }
-                sx={{
-                  px: 0,
-                  minWidth: 0,
-                  mt: 1.25,
-                  color: "primary.main",
-                  textTransform: "none",
-                  fontWeight: 700,
-                  "&:hover": { backgroundColor: "transparent" },
-                }}
-              >
-                {open ? t("howToUseClose") : t("howToUseSeeHow")}
-              </Button>
-              <Collapse in={open} timeout="auto" unmountOnExit>
-                <Box
-                  component="ul"
-                  sx={{
-                    m: 0,
-                    mt: 0.75,
-                    pl: 2.25,
-                    color: "text.secondary",
-                    "& li": { mb: 0.65 },
-                    "& li:last-child": { mb: 0 },
-                  }}
-                >
-                  {side.bullets.map((key) => (
-                    <Typography
-                      key={key}
-                      component="li"
-                      variant="body2"
-                      sx={{ color: "inherit" }}
-                    >
-                      {t(key)}
-                    </Typography>
-                  ))}
-                </Box>
-              </Collapse>
             </Card>
           );
         })}

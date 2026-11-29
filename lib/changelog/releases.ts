@@ -20,6 +20,20 @@ export type ChangelogRelease = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "4.11.0",
+    date: "2026-11-29",
+    schema: 25,
+    summary:
+      "Play with bots can wait for you, setup uses the same words as the phone, and the home cards stay short.",
+    highlights: [
+      "Home lists Table, Play, and Record in three columns.",
+      "Play with bots: Slow, Normal, or Fast for how long the bots think and how the tiles move.",
+      "Leave a bot table and end it, or close it without ending. Home offers to continue while that table is still open.",
+      "The score notepad and Play with bots use the same words as the phone: Players, Tiles, Format, and Race to.",
+      "The Phone and Web cards on the home page no longer open a See how list.",
+    ],
+  },
+  {
     version: "4.10.0",
     date: "2026-10-28",
     schema: 25,

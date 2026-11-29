@@ -110,9 +110,9 @@ const en = {
     "1 vs 1, 2 vs 2, or free-for-all. Double-six can draw; double-nine is block only. Tap a train tile to turn that arm.",
   howToUseNotepadTitle: "Casual scoreboard",
   howToUseNotepadBody:
-    "Need a pad for a live mesa and you only have a browser? Names, partners or free for all, a target. One game at a time, and it doesn’t touch your league.",
+    "Need a pad for a live mesa and you only have a browser? Names, partners or free for all, a race to. One game at a time, and it doesn’t touch your league.",
   howToUseNotepadDetail:
-    "Pick 2–4 players, partners or free-for-all, and a target. Tally leftover pips after each hand. End the game when a side hits the target. This pad is throwaway — it does not write your league.",
+    "Pick 2–4 players, partners or free-for-all, and a race to. Tally leftover pips after each hand. End the game when a side hits it. This pad is throwaway — it does not write your league.",
   howToUseSaveTitle: "See it bigger",
   howToUseSaveBody:
     "On the phone: Settings → Export. Drop the CSV into Analytics here. History, Stats, Leaderboard, Compare, and Podium open that same save on a bigger screen, with charts. Nothing is sent to a server.",
@@ -135,7 +135,7 @@ const en = {
     "Pick a name for the breakdown — games, points, pollos, zapatos — and how they feed Jose’s Coefficient.",
   howToUsePageLeaderboard: "Rank the table by Jose’s Coefficient.",
   howToUseLeaderboardDetail:
-    "Same ranking as the phone. Filter by mode and tile set. Jose sits at the top of the table.",
+    "Same ranking as the phone. Filter by format and tiles. Jose sits at the top of the table.",
   howToUsePageCompare: "Put two or more players side by side.",
   howToUseCompareDetail:
     "Line up two or more people from the same save and read the matchup, not just the totals.",
@@ -159,11 +159,11 @@ const en = {
   howToUseDemoCsvName: "olympus-export.csv",
   howItWorksTitle: "How it works",
   howStep1Title: "Set the table",
-  howStep1Body: "Name the players, choose partners or free for all, and pick a target.",
+  howStep1Body: "Name the players, choose partners or free for all, and pick a race to.",
   howStep2Title: "Tally each hand",
   howStep2Body: "Add the leftover pips after every hand. The pad keeps the running total.",
   howStep3Title: "Call the winner",
-  howStep3Body: "When a team hits the target, lock the game and start the next one.",
+  howStep3Body: "When a team hits the race to, lock the game and start the next one.",
   howStep4Badge: "Optional",
   howStep4Title: "See it bigger",
   howStep4Body:
@@ -176,16 +176,9 @@ const en = {
   homeSplitToggleTitle: "App vs this site",
   homeAppTitle: "Phone",
   homeAppBulletScore: "Keep score while you play at the table",
-  homeAppBulletConcurrent: "Leave a few matches open — sit-outs, waiting tables, whatever’s next",
-  homeAppBulletHistory: "Your history lives on the phone",
-  homeAppBulletExport: "Share a CSV here whenever you want the full picture",
   homeWebTitle: "Web",
   homeWebBulletAnalytics:
     "Bring in a save to browse History, Stats, Compare, and Podium",
-  homeWebBulletSingleGame: "One notepad game at a time — no juggling open matches",
-  homeWebBulletThrowaway:
-    "The notepad here is just for fun and doesn’t touch your league",
-  homeWebBulletSourceOfTruth: "The phone app is still where your real record lives",
   homeGetAppKicker: "On your phone",
   homeGetAppTitle: "Get the app",
   homeGetAppBody:
@@ -554,7 +547,7 @@ const en = {
   liveWatchFullBody:
     "Too many people are watching this QR right now. Try again in a moment.",
   liveWatchGoHome: "Back to home",
-  liveWatchFirstTo: "First to {n}",
+  liveWatchFirstTo: "Race to {n}",
   liveWatchClosed: "Closed table",
   liveWatchOpen: "Open table",
   liveWatchGame: "Game {n}",
@@ -940,20 +933,20 @@ const en = {
   // Setup
   setupTitle: "Match setup",
   setupSubtitle: "Lock this in before the first hand.",
-  playersAtTable: "Players at the table",
+  playersAtTable: "Players",
   format: "Format",
-  mode: "Mode",
-  modeFormatTitle: "Mode and format",
+  mode: "Tiles",
+  modeFormatTitle: "Tiles and format",
   tileSetOption: "{n} tiles",
   dominoSet: "Tiles",
   pointsToWin: "Race to",
   target: "Race to",
   freeForAllNote: "In Free For All every player keeps their own score.",
   playersCount: "{n} players",
-  firstTo: "First to {n}",
+  firstTo: "Race to {n}",
   startPlaying: "Start playing",
   playerCountAria: "{n} players",
-  setAria: "Domino set",
+  setAria: "Tiles",
 
   // Table
   tableTitle: "The table",
@@ -962,7 +955,7 @@ const en = {
 
   // Scorepad
   gameNumber: "Game {n}",
-  firstToPoints: "First to {n} points",
+  firstToPoints: "Race to {n} points",
   total: "Total",
   editHands: "Edit Hands",
   doneEditing: "Done",
@@ -1008,7 +1001,7 @@ const en = {
     "This match is set for {expected} players but only {present} are named.",
   toastNeedWinner: "Pick a winner for this game before starting the next one.",
   toastTooManyOverTarget:
-    "More than one team is at or past the target. Check the scores and try again.",
+    "More than one team is at or past the race to. Check the scores and try again.",
   toastEnterPoints:
     "Enter the points this team just made — empty scores can't be saved.",
 
@@ -1019,7 +1012,7 @@ const en = {
   playTrainTitle: "Train controls",
   playTrainBody:
     "On the table: tap a played tile to rotate that arm, or tap the opening tile to change the layout.",
-  playMode: "Who's playing",
+  playMode: "Format",
   playMode1v1Title: "1 vs 1",
   playMode1v1Body:
     "You face the bot across the table. Double-six can draw; double-nine is block-only.",
@@ -1034,13 +1027,13 @@ const en = {
   playSetDoubleNine: "Double nine · 55 · no draw",
   playSetDoubleSixShort: "Double six",
   playSetDoubleNineShort: "Double nine",
-  playRulesTitle: "A bit more about this set",
+  playRulesTitle: "A bit more about these tiles",
   playRulesSummarySix: "draw from the boneyard",
   playRulesSummaryNine: "block only — no draws",
-  playRulesSixDeal: "28 tiles in the set; each seat is dealt 7.",
+  playRulesSixDeal: "28 tiles; each seat is dealt 7.",
   playRulesSixDraw:
     "If you cannot play, draw from the boneyard until you can, or until it is empty — then pass.",
-  playRulesNineDeal: "55 tiles in the set; each seat is dealt 10.",
+  playRulesNineDeal: "55 tiles; each seat is dealt 10.",
   playRulesNineBlock:
     "No draws. Leftover tiles stay out of play. If you cannot play, you pass.",
   playRulesPlayEnds:
@@ -1053,10 +1046,10 @@ const en = {
   playRulesDrawTie:
     "If seats from different teams tie for fewest pips, the option under “When both sides lock” decides who scores and who opens next.",
   playRulesMatch:
-    "Games race to your First-to target. Match standing counts games won.",
+    "Games use your Race to. Match standing counts games won.",
   playFirstToLabel: "Race to",
   playFirstToCustom: "Other",
-  playFirstToCustomHint: "Points to win a game (min {min})",
+  playFirstToCustomHint: "Points that win a game (min {min})",
   playDrawRule: "When both sides lock even",
   playDrawRuleClassicTitle: "Classic",
   playDrawRuleClassicBody: "Whoever opened the hand takes it, for normal points.",
@@ -1198,7 +1191,7 @@ const en = {
   playSpeedSlow: "Slow",
   playCloseScorepad: "Close scorepad",
   playSetupLink: "Setup",
-  playFirstTo: "First to {n}",
+  playFirstTo: "Race to {n}",
   playDropOpening: "Drop opening tile",
   playTapToTurn: "Tap to turn",
   playRotateTile: "Rotate {a}-{b} and tiles after",
@@ -1294,9 +1287,9 @@ const es = {
     "1 vs 1, 2 vs 2, o todos contra todos. El doble seis puede ir a pozo; el doble nueve es solo bloqueo. Toca una ficha del tren para girar ese brazo.",
   howToUseNotepadTitle: "Marcador casual",
   howToUseNotepadBody:
-    "¿Necesitas una libreta para una mesa en vivo y solo tienes el navegador? Nombres, parejas o todos contra todos, una meta. Una partida a la vez, y no toca tu liga.",
+    "¿Necesitas una libreta para una mesa en vivo y solo tienes el navegador? Nombres, parejas o todos contra todos, hasta cuántos. Una partida a la vez, y no toca tu liga.",
   howToUseNotepadDetail:
-    "Elige 2–4 jugadores, parejas o todos contra todos, y una meta. Suma los puntos que quedaron después de cada mano. Cierra el juego cuando un lado llega a la meta. Esta libreta es de usar y tirar — no escribe tu liga.",
+    "Elige 2–4 jugadores, parejas o todos contra todos, y hasta cuántos puntos. Suma los puntos que quedaron después de cada mano. Cierra el juego cuando un lado llega. Esta libreta es de usar y tirar — no escribe tu liga.",
   howToUseSaveTitle: "Véelo más grande",
   howToUseSaveBody:
     "En el teléfono: Ajustes → Exportar. Suelta el CSV en Analítica aquí. Historial, Stats, Clasificación, Comparar y Podio abren ese mismo respaldo en una pantalla grande, con gráficos. Nada se envía a un servidor.",
@@ -1319,7 +1312,7 @@ const es = {
     "Elige un nombre para el desglose — juegos, puntos, pollos, zapatos — y cómo alimentan el Coeficiente de José.",
   howToUsePageLeaderboard: "Ordena la mesa por el Coeficiente de José.",
   howToUseLeaderboardDetail:
-    "El mismo ranking que en el teléfono. Filtra por modo y set. José se sienta arriba de la mesa.",
+    "El mismo ranking que en el teléfono. Filtra por formato y fichas. José se sienta arriba de la mesa.",
   howToUsePageCompare: "Pon dos o más jugadores lado a lado.",
   howToUseCompareDetail:
     "Alinea a dos o más personas del mismo respaldo y lee el mano a mano, no solo los totales.",
@@ -1343,11 +1336,11 @@ const es = {
   howToUseDemoCsvName: "olympus-export.csv",
   howItWorksTitle: "Cómo funciona",
   howStep1Title: "Arma la mesa",
-  howStep1Body: "Pon los nombres, elige parejas o todos contra todos, y fija la meta.",
+  howStep1Body: "Pon los nombres, elige parejas o todos contra todos, y hasta cuántos puntos.",
   howStep2Title: "Anota cada mano",
   howStep2Body: "Suma los puntos que quedaron. La libreta lleva el total.",
   howStep3Title: "Canta al ganador",
-  howStep3Body: "Cuando un equipo llega a la meta, cierra el juego y empieza el siguiente.",
+  howStep3Body: "Cuando un equipo llega, cierra el juego y empieza el siguiente.",
   howStep4Badge: "Opcional",
   howStep4Title: "Véelo más grande",
   howStep4Body:
@@ -1360,19 +1353,9 @@ const es = {
   homeSplitToggleTitle: "App vs este sitio",
   homeAppTitle: "Teléfono",
   homeAppBulletScore: "Anota mientras juegas en la mesa",
-  homeAppBulletConcurrent:
-    "Deja varias partidas abiertas — esperas, mesas en pausa, lo que venga",
-  homeAppBulletHistory: "Tu historial vive en el teléfono",
-  homeAppBulletExport: "Comparte un CSV aquí cuando quieras ver el panorama",
   homeWebTitle: "Web",
   homeWebBulletAnalytics:
     "Trae un respaldo para mirar Historial, Stats, Comparar y Podio",
-  homeWebBulletSingleGame:
-    "Una partida de libreta a la vez — sin malabarismos de partidas abiertas",
-  homeWebBulletThrowaway:
-    "La libreta de aquí es solo por diversión y no toca tu liga",
-  homeWebBulletSourceOfTruth:
-    "La app del teléfono sigue siendo donde vive tu marca real",
   homeGetAppKicker: "En el teléfono",
   homeGetAppTitle: "Consigue la app",
   homeGetAppBody:
@@ -1744,7 +1727,7 @@ const es = {
   liveWatchFullBody:
     "Demasiada gente está viendo este QR ahora. Prueba en un momento.",
   liveWatchGoHome: "Volver al inicio",
-  liveWatchFirstTo: "A {n}",
+  liveWatchFirstTo: "Hasta {n}",
   liveWatchClosed: "Mesa cerrada",
   liveWatchOpen: "Mesa abierta",
   liveWatchGame: "Juego {n}",
@@ -2133,10 +2116,10 @@ const es = {
   // Setup
   setupTitle: "Configuración de la partida",
   setupSubtitle: "Déjalo listo antes de la primera mano.",
-  playersAtTable: "Jugadores en la mesa",
+  playersAtTable: "Jugadores",
   format: "Formato",
-  mode: "Modo",
-  modeFormatTitle: "Modo y formato",
+  mode: "Fichas",
+  modeFormatTitle: "Fichas y formato",
   tileSetOption: "{n} fichas",
   dominoSet: "Fichas",
   pointsToWin: "Hasta",
@@ -2144,10 +2127,10 @@ const es = {
   freeForAllNote:
     "En Todos contra todos cada jugador lleva su propia anotación.",
   playersCount: "{n} jugadores",
-  firstTo: "Primero a {n}",
+  firstTo: "Hasta {n}",
   startPlaying: "Empezar a jugar",
   playerCountAria: "{n} jugadores",
-  setAria: "Tipo de fichas",
+  setAria: "Fichas",
 
   // Table
   tableTitle: "La mesa",
@@ -2156,7 +2139,7 @@ const es = {
 
   // Scorepad
   gameNumber: "Juego {n}",
-  firstToPoints: "Primero a {n} puntos",
+  firstToPoints: "Hasta {n} puntos",
   total: "Total",
   editHands: "Editar manos",
   doneEditing: "Listo",
@@ -2202,7 +2185,7 @@ const es = {
     "La partida es para {expected} jugadores pero solo hay {present} con nombre.",
   toastNeedWinner: "Elige un ganador de este juego antes de pasar al siguiente.",
   toastTooManyOverTarget:
-    "Más de un equipo llegó o pasó la meta. Revisa los puntos e inténtalo de nuevo.",
+    "Más de un equipo llegó o se pasó. Revisa los puntos e inténtalo de nuevo.",
   toastEnterPoints:
     "Escribe los puntos que acaba de hacer este equipo — no se puede guardar vacío.",
 
@@ -2213,7 +2196,7 @@ const es = {
   playTrainTitle: "Controles del tren",
   playTrainBody:
     "En la mesa: toca una ficha jugada para girar ese brazo, o la de apertura para cambiar el layout.",
-  playMode: "Quién juega",
+  playMode: "Formato",
   playMode1v1Title: "1 vs 1",
   playMode1v1Body:
     "Te enfrentas al bot al otro lado de la mesa. Doble seis permite robar; doble nueve es solo bloqueo.",
@@ -2228,13 +2211,13 @@ const es = {
   playSetDoubleNine: "Doble nueve · 55 · sin robar",
   playSetDoubleSixShort: "Doble seis",
   playSetDoubleNineShort: "Doble nueve",
-  playRulesTitle: "Un poco más de este set",
+  playRulesTitle: "Un poco más de estas fichas",
   playRulesSummarySix: "se roba del pozo",
   playRulesSummaryNine: "solo bloqueo — sin robar",
-  playRulesSixDeal: "28 fichas en el set; cada asiento recibe 7.",
+  playRulesSixDeal: "28 fichas; cada asiento recibe 7.",
   playRulesSixDraw:
     "Si no puedes jugar, robas del pozo hasta poder, o hasta que se acabe — entonces pasas.",
-  playRulesNineDeal: "55 fichas en el set; cada asiento recibe 10.",
+  playRulesNineDeal: "55 fichas; cada asiento recibe 10.",
   playRulesNineBlock:
     "No se roba. Las fichas que sobran quedan fuera. Si no puedes jugar, pasas.",
   playRulesPlayEnds:
@@ -2247,10 +2230,10 @@ const es = {
   playRulesDrawTie:
     "Si asientos de equipos distintos empatan en menos pips, la opción en “Cuando ambos se trancan parejos” decide quién anota y quién abre después.",
   playRulesMatch:
-    "Los juegos van a tu meta de Primero a. El marcador de partida cuenta juegos ganados.",
+    "Los juegos van hasta el número que elegiste. El marcador de partida cuenta juegos ganados.",
   playFirstToLabel: "Hasta",
   playFirstToCustom: "Otro",
-  playFirstToCustomHint: "Puntos para ganar un juego (mín. {min})",
+  playFirstToCustomHint: "Puntos que ganan un juego (mín. {min})",
   playDrawRule: "Cuando ambos se trancan parejos",
   playDrawRuleClassicTitle: "Clásico",
   playDrawRuleClassicBody:
@@ -2393,7 +2376,7 @@ const es = {
   playSpeedSlow: "Lento",
   playCloseScorepad: "Cerrar libreta",
   playSetupLink: "Configurar",
-  playFirstTo: "Primero a {n}",
+  playFirstTo: "Hasta {n}",
   playDropOpening: "Suelta la ficha de apertura",
   playTapToTurn: "Toca para girar",
   playRotateTile: "Girar {a}-{b} y las que siguen",
