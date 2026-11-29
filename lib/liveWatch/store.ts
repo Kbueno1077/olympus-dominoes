@@ -38,9 +38,13 @@ function ttlSec(expiresAt: number, now = Date.now()): number {
 
 function redisCredentials(): { url: string; token: string } | null {
   const url =
-    process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+    process.env.MY_STORAGE_KV_REST_API_URL ??
+    process.env.UPSTASH_REDIS_REST_URL ??
+    process.env.KV_REST_API_URL;
   const token =
-    process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+    process.env.MY_STORAGE_KV_REST_API_TOKEN ??
+    process.env.UPSTASH_REDIS_REST_TOKEN ??
+    process.env.KV_REST_API_TOKEN;
   if (!url || !token) return null;
   return { url, token };
 }
@@ -62,7 +66,7 @@ function redis(): Redis | null {
   if (!creds) {
     if (!allowMemoryFallback()) {
       throw new Error(
-        "Live watch requires UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN"
+        "Live watch requires MY_STORAGE_KV_REST_API_URL and MY_STORAGE_KV_REST_API_TOKEN"
       );
     }
     redisClient = null;
