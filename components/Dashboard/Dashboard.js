@@ -14,6 +14,7 @@ import {
 import { useHasMounted } from "@/hooks/useHasMounted";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useMatchStore } from "@/lib/matchStore";
+import { readPlaySession } from "@/lib/play/playSession";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
@@ -31,7 +32,7 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import QRCode from "qrcode";
@@ -44,7 +45,11 @@ const HERO_TILES = [
   { top: 2, bottom: 7, rotate: 9 },
 ];
 
-const FEATURE_KEYS = ["featurePlayers", "featureModes", "featureLocal"];
+const FEATURES = [
+  { kicker: "featurePlayersKicker", value: "featurePlayers" },
+  { kicker: "featureModesKicker", value: "featureModes" },
+  { kicker: "featureLocalKicker", value: "featureLocal" },
+];
 
 const HOW_STEPS = [
   { title: "howStep1Title", body: "howStep1Body" },
@@ -52,6 +57,16 @@ const HOW_STEPS = [
   { title: "howStep3Title", body: "howStep3Body" },
   { title: "howStep4Title", body: "howStep4Body", optional: true },
 ];
+
+// The last bone is the optional step: it waits a beat, then tips a little less.
+const HOW_TRAIN = [
+  { top: 6, bottom: 3, rest: 36 },
+  { top: 3, bottom: 5, rest: 38 },
+  { top: 8, bottom: 4, rest: 40 },
+  { top: 5, bottom: 1, rest: 32, apart: true },
+];
+
+const TRAIN_SIZE = 36;
 
 const FOOTER_LINKS = [
   { href: "/privacy", key: "privacyLink" },
@@ -331,35 +346,126 @@ function SideActions({ sideId, t, onShowQr, apkHref }) {
 
 function FeatureRow({ t }) {
   return (
-    <Stack
-      direction={{ xs: "column", sm: "row" }}
-      spacing={{ xs: 1, sm: 2.5 }}
-      alignItems={{ xs: "center", md: "flex-start" }}
-      justifyContent={{ xs: "center", md: "flex-start" }}
-      flexWrap="wrap"
-      useFlexGap
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+        width: "100%",
+        maxWidth: 480,
+        alignSelf: { xs: "center", md: "flex-start" },
+        borderTop: "1px solid",
+        borderColor: "divider",
+      }}
     >
-      {FEATURE_KEYS.map((key) => (
-        <Stack key={key} direction="row" spacing={1} alignItems="center">
-          <Box
-            sx={{
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              backgroundColor: "primary.main",
-              flexShrink: 0,
-            }}
-          />
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t(key)}
+      {FEATURES.map((item, index) => (
+        <Box
+          key={item.kicker}
+          sx={{
+            minWidth: 0,
+            py: 1.25,
+            pl: { xs: 1, md: index === 0 ? 0 : 1.75 },
+            pr: { xs: 1, md: 1.5 },
+            textAlign: { xs: "center", md: "left" },
+            borderLeft: index === 0 ? "none" : "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          <Typography
+            variant="overline"
+            component="p"
+            sx={{ color: "text.disabled", lineHeight: 1.4, mb: 0.35 }}
+          >
+            {t(item.kicker)}
           </Typography>
-        </Stack>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.primary",
+              fontWeight: 600,
+              lineHeight: 1.35,
+              textWrap: "balance",
+            }}
+          >
+            {t(item.value)}
+          </Typography>
+        </Box>
       ))}
-    </Stack>
+    </Box>
+  );
+}
+
+function FallingTrain() {
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        position: "relative",
+        display: "grid",
+        gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+        alignItems: "end",
+        height: { xs: 84, md: 100 },
+        mb: { xs: 2.5, md: 3 },
+      }}
+    >
+      <Box
+        sx={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: "1px",
+          backgroundColor: (theme) => alpha(theme.palette.grey[600], 0.22),
+        }}
+      />
+      {HOW_TRAIN.map((tile, index) => {
+        const apart = Boolean(tile.apart);
+        const rest = tile.rest;
+        return (
+          <Box
+            key={`${tile.top}-${tile.bottom}`}
+            sx={{
+              display: "flex",
+              alignItems: "flex-end",
+              pl: apart ? { xs: 0.5, md: 2 } : 0,
+              height: "100%",
+            }}
+          >
+            <motion.div
+              style={{ transformOrigin: "100% 100%" }}
+              initial={{ rotate: reduceMotion ? rest : 0 }}
+              whileInView={{
+                rotate: reduceMotion ? rest : [0, rest + 8, rest],
+              }}
+              viewport={{ once: true, amount: 0.6 }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : {
+                      delay: index * 0.18 + (apart ? 0.2 : 0),
+                      duration: 0.55,
+                      times: [0, 0.72, 1],
+                      ease: ["easeIn", "easeOut"],
+                    }
+              }
+            >
+              <DominoTile
+                top={tile.top}
+                bottom={tile.bottom}
+                size={TRAIN_SIZE}
+              />
+            </motion.div>
+          </Box>
+        );
+      })}
+    </Box>
   );
 }
 
 function HowItWorks({ t }) {
+  const reduceMotion = useReducedMotion();
+
   return (
     <Box>
       <Typography
@@ -369,6 +475,8 @@ function HowItWorks({ t }) {
       >
         {t("howItWorksTitle")}
       </Typography>
+
+      <FallingTrain />
 
       <Box
         sx={{
@@ -382,7 +490,17 @@ function HowItWorks({ t }) {
         }}
       >
         {HOW_STEPS.map((step, index) => (
-          <Box key={step.title}>
+          <motion.div
+            key={step.title}
+            initial={{ y: reduceMotion ? 0 : 12 }}
+            whileInView={{ y: 0 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.45,
+              delay: reduceMotion ? 0 : 0.14 + index * 0.18,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          >
             {step.optional ? (
               <Typography
                 variant="overline"
@@ -417,7 +535,7 @@ function HowItWorks({ t }) {
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
               {t(step.body)}
             </Typography>
-          </Box>
+          </motion.div>
         ))}
       </Box>
     </Box>
@@ -437,7 +555,17 @@ function AppVsWebDetails({ t }) {
       <Typography variant="overline" component="p" sx={SECTION_LABEL_SX}>
         {t("homeSplitToggleTitle")}
       </Typography>
-      <Stack spacing={1.5}>
+      <Box
+        sx={{
+          display: "grid",
+          gap: { xs: 1.5, md: 2 },
+          alignItems: "start",
+          gridTemplateColumns: {
+            xs: "1fr",
+            md: "repeat(2, minmax(0, 1fr))",
+          },
+        }}
+      >
         {SPLIT_SIDES.map((side) => {
           const open = openId === side.id;
           const Icon = side.icon;
@@ -538,7 +666,7 @@ function AppVsWebDetails({ t }) {
             </Card>
           );
         })}
-      </Stack>
+      </Box>
       <QrCodeDialog
         open={qr != null}
         onClose={() => setQr(null)}
@@ -560,6 +688,7 @@ export default function Dashboard({
   const isGameStarted = useMatchStore((s) => s.isGameStarted);
   // Persist only after mount so SSR HTML matches the first client paint.
   const matchInProgress = hasMounted && isGameStarted;
+  const playInProgress = hasMounted && readPlaySession() != null;
 
   return (
     <Container
@@ -652,9 +781,17 @@ export default function Dashboard({
                       borderRadius: 2,
                       border: "1px solid",
                       borderColor: (theme) =>
-                        alpha(theme.palette.primary.main, 0.28),
+                        alpha(
+                          theme.palette[playInProgress ? "secondary" : "primary"]
+                            .main,
+                          playInProgress ? 0.35 : 0.28
+                        ),
                       backgroundColor: (theme) =>
-                        alpha(theme.palette.primary.main, 0.06),
+                        alpha(
+                          theme.palette[playInProgress ? "secondary" : "primary"]
+                            .main,
+                          playInProgress ? 0.08 : 0.06
+                        ),
                     }}
                   >
                     <Typography
@@ -672,17 +809,26 @@ export default function Dashboard({
                         lineHeight: 1.4,
                       }}
                     >
-                      {t("playWithBotsBody")}
+                      {t(
+                        playInProgress
+                          ? "playWithBotsContinueBody"
+                          : "playWithBotsBody"
+                      )}
                     </Typography>
                     <Button
                       onClick={onPlayWithBots}
                       variant="contained"
+                      color={playInProgress ? "secondary" : "primary"}
                       size="large"
                       fullWidth
                       startIcon={<SmartToyOutlined />}
                       sx={{ fontSize: 15 }}
                     >
-                      {t("playWithBotsCta")}
+                      {t(
+                        playInProgress
+                          ? "playWithBotsContinueCta"
+                          : "playWithBotsCta"
+                      )}
                     </Button>
                   </Box>
 
