@@ -77,8 +77,9 @@ See [docs/testing.md](docs/testing.md).
 | `/privacy` | Privacy policy |
 
 Local live-watch setup: see the phone repo `docs/live-watch.md`.
-Production shares live in Upstash Redis (`UPSTASH_REDIS_REST_URL` +
-`UPSTASH_REDIS_REST_TOKEN`, or the `KV_REST_API_*` aliases). Without those,
+Production shares live in Upstash Redis (`MY_STORAGE_KV_REST_API_URL` +
+`MY_STORAGE_KV_REST_API_TOKEN`). The older `UPSTASH_REDIS_REST_*` and
+`KV_REST_API_*` names still work. Without a URL and token,
 Vercel lambdas cannot list or update the same live match.
 
 Online multiplayer (mobile app) reads the Ably key from the Vercel Connect
