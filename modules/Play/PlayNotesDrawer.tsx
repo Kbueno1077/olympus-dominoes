@@ -7,47 +7,32 @@ import { pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
 import CloseIcon from "@mui/icons-material/Close";
 import {
   Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   Drawer,
   IconButton,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
 
 type Props = {
   open: boolean;
   onClose: () => void;
   match: MatchSnapshot;
-  onEndGame: () => void;
 };
 
 /**
- * Right-side notebook: match standing + games + end match.
- * Pace, debug log, nav, and language live in PlayConfigDrawer.
+ * Right-side notebook: match standing and finished games.
+ * Pace, the hand log, and language live in PlayConfigDrawer.
  */
 export default function PlayNotesDrawer({
   open,
   onClose,
   match,
-  onEndGame,
 }: Props) {
   const { t } = useTranslation();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-
-  const handleConfirmEnd = () => {
-    setConfirmOpen(false);
-    onEndGame();
-  };
 
   return (
-    <>
-      <Drawer
+    <Drawer
         anchor="right"
         open={open}
         onClose={onClose}
@@ -93,14 +78,16 @@ export default function PlayNotesDrawer({
               {t("firstToPoints", { n: match.maxPoints })}
             </Typography>
           </Box>
-          <IconButton
-            onPointerDown={tapFeedback}
-            onClick={onClose}
-            aria-label={t("playCloseScorepad")}
-            sx={{ ...pressableSx, flexShrink: 0 }}
-          >
-            <CloseIcon />
-          </IconButton>
+          <Tooltip title={t("playCloseScorepad")}>
+            <IconButton
+              onPointerDown={tapFeedback}
+              onClick={onClose}
+              aria-label={t("playCloseScorepad")}
+              sx={{ ...pressableSx, flexShrink: 0 }}
+            >
+              <CloseIcon />
+            </IconButton>
+          </Tooltip>
         </Stack>
 
         <Box
@@ -121,56 +108,7 @@ export default function PlayNotesDrawer({
           }}
         >
           <PlayScorepad match={match} compact />
-
-          <Button
-            variant="contained"
-            color="error"
-            fullWidth
-            onPointerDown={tapFeedback}
-            onClick={() => setConfirmOpen(true)}
-            sx={{
-              ...pressableSx,
-              mt: "auto",
-              pt: 1.1,
-              pb: 1.1,
-              fontWeight: 700,
-            }}
-          >
-            {t("playEndGame")}
-          </Button>
         </Box>
       </Drawer>
-
-      <Dialog
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        aria-labelledby="play-end-game-title"
-        aria-describedby="play-end-game-desc"
-      >
-        <DialogTitle id="play-end-game-title">
-          {t("playEndGameTitle")}
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText id="play-end-game-desc">
-            {t("playEndGameBody")}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setConfirmOpen(false)} sx={pressableSx}>
-            {t("cancel")}
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            onPointerDown={tapFeedback}
-            onClick={handleConfirmEnd}
-            sx={pressableSx}
-            autoFocus
-          >
-            {t("playEndGameConfirm")}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </>
   );
 }
