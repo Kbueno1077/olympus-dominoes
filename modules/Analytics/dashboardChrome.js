@@ -1,6 +1,6 @@
 "use client";
 
-import PixelVeil from "@/components/PixelVeil";
+import PixelVeil, { FrostBackdrop } from "@/components/PixelVeil";
 import { Box, Card, Divider, Stack, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
@@ -105,10 +105,8 @@ export const dashboardAsideSx = {
   flexShrink: 0,
   borderBottom: { xs: "1px solid #C0C0C0", md: "none" },
   position: "relative",
-  backgroundColor: "rgb(241 231 214 / 0.94)",
+  backgroundColor: "transparent",
   backgroundImage: "none",
-  backdropFilter: "blur(28px)",
-  WebkitBackdropFilter: "blur(28px)",
   display: "flex",
   flexDirection: "column",
   alignSelf: "stretch",
@@ -193,6 +191,7 @@ export function FrostedAside({
 }) {
   return (
     <Box component={component} sx={[dashboardAsideSx, sx]}>
+      <FrostBackdrop />
       <PixelVeil />
       <Box sx={dashboardAsideScrollSx}>
         {glazed ? (

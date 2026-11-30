@@ -1,7 +1,7 @@
 "use client";
 
 import Iconify from "@/components/Iconify";
-import PixelVeil from "@/components/PixelVeil";
+import PixelVeil, { FrostBackdrop } from "@/components/PixelVeil";
 import ActiveDatasetPlayersAccordion from "@/modules/Analytics/ActiveDatasetPlayersAccordion";
 import DatasetsPanel from "@/modules/Analytics/DatasetsPanel";
 import { GlassPanel, chromeReadabilitySx } from "@/modules/Analytics/dashboardChrome";
@@ -40,10 +40,8 @@ export default function StatsDataDrawer({ open, onClose }: Props) {
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          backgroundColor: "rgb(241 231 214 / 0.94)",
+          backgroundColor: "transparent",
           backgroundImage: "none",
-          backdropFilter: "blur(28px)",
-          WebkitBackdropFilter: "blur(28px)",
         },
       }}
     >
@@ -57,6 +55,7 @@ export default function StatsDataDrawer({ open, onClose }: Props) {
           overflow: "hidden",
         }}
       >
+      <FrostBackdrop />
       <PixelVeil />
       <Stack
         direction="row"

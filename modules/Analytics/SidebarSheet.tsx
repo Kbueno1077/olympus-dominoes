@@ -1,6 +1,6 @@
 "use client";
 
-import PixelVeil from "@/components/PixelVeil";
+import PixelVeil, { FrostBackdrop } from "@/components/PixelVeil";
 import { useTranslation } from "@/i18n/useTranslation";
 import { FONT_DISPLAY } from "@/muiTheme/typography";
 import CloseIcon from "@mui/icons-material/Close";
@@ -86,12 +86,11 @@ export function SidebarOpenButton({
         position: "relative",
         overflow: "hidden",
         borderBottom: "1px solid #C0C0C0",
-        backgroundColor: "rgb(241 231 214 / 0.94)",
+        backgroundColor: "transparent",
         backgroundImage: "none",
-        backdropFilter: "blur(28px)",
-        WebkitBackdropFilter: "blur(28px)",
       }}
     >
+      <FrostBackdrop />
       <PixelVeil />
       <Button
         fullWidth
@@ -156,13 +155,12 @@ export function SidebarDrawer({
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
-          backgroundColor: "rgb(241 231 214 / 0.94)",
+          backgroundColor: "transparent",
           backgroundImage: "none",
-          backdropFilter: "blur(28px)",
-          WebkitBackdropFilter: "blur(28px)",
         },
       }}
     >
+      <FrostBackdrop />
       <PixelVeil />
       <Stack
         direction="row"
