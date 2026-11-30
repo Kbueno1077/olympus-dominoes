@@ -103,7 +103,6 @@ export const dashboardAsideSx = {
   width: { xs: "100%", md: 360 },
   maxWidth: "100%",
   flexShrink: 0,
-  borderRight: { xs: "none", md: "1px solid #C0C0C0" },
   borderBottom: { xs: "1px solid #C0C0C0", md: "none" },
   position: "relative",
   backgroundColor: "rgb(241 231 214 / 0.94)",
