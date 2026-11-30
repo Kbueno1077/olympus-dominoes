@@ -32,15 +32,16 @@ export default function ToggleButton(theme) {
           paddingTop: theme.spacing(0.9),
           paddingBottom: theme.spacing(0.9),
           "&:hover": {
-            backgroundColor: alpha(theme.palette.primary.main, 0.07),
+            backgroundColor: theme.palette.grey[300],
+            color: theme.palette.text.primary,
           },
-          // Selected state is carried by a solid green fill, which is the one
-          // place in the setup screen that earns a saturated colour.
+          // Selected state is a solid green fill, so the label stays light.
           "&.Mui-selected": {
             color: theme.palette.primary.contrastText,
             backgroundColor: theme.palette.primary.main,
             borderColor: theme.palette.primary.main,
             "&:hover": {
+              color: theme.palette.primary.contrastText,
               backgroundColor: theme.palette.primary.dark,
             },
           },

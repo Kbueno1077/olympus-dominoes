@@ -49,7 +49,7 @@ import {
   type ExtraMap,
 } from "@/modules/JoseLab/JoseLabBump";
 import {
-  dashboardAsideSx,
+  FrostedAside,
   dashboardMainSx,
   dashboardShellSx,
 } from "@/modules/Analytics/dashboardChrome";
@@ -1612,12 +1612,7 @@ export default function JoseLab() {
 
   return (
     <Box sx={dashboardShellSx}>
-      <Box
-        sx={[
-          dashboardAsideSx,
-          { width: { xs: "100%", md: 420, lg: 480 } },
-        ]}
-      >
+      <FrostedAside glazed sx={{ width: { xs: "100%", md: 420, lg: 480 } }}>
         <Box sx={{ px: 2, pt: 2, pb: 1.5 }}>
           <Typography variant="h5" sx={{ fontWeight: 800 }}>
             F-lab
@@ -1703,7 +1698,7 @@ export default function JoseLab() {
             ) : null}
           </Stack>
         </Box>
-      </Box>
+      </FrostedAside>
 
       <Box sx={dashboardMainSx}>
         <Stack

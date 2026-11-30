@@ -2,7 +2,7 @@
 
 import {
   JOSES_ACCENT,
-  dashboardAsideSx,
+  FrostedAside,
 } from "@/modules/Analytics/dashboardChrome";
 import {
   BREAKDOWN_STAT_DEFS,
@@ -138,10 +138,9 @@ export default function HistorySessionStats({
   }
 
   return (
-    <Box
-      component="aside"
+    <FrostedAside
+      glazed
       sx={{
-        ...dashboardAsideSx,
         borderRight: "none",
         borderLeft: "1px solid #C0C0C0",
         borderTop: "none",
@@ -158,7 +157,7 @@ export default function HistorySessionStats({
         </Typography>
       </Box>
       {body}
-    </Box>
+    </FrostedAside>
   );
 }
 

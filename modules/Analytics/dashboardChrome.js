@@ -1,5 +1,6 @@
 "use client";
 
+import PixelVeil from "@/components/PixelVeil";
 import { Box, Card, Divider, Stack, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
@@ -104,9 +105,11 @@ export const dashboardAsideSx = {
   flexShrink: 0,
   borderRight: { xs: "none", md: "1px solid #C0C0C0" },
   borderBottom: { xs: "1px solid #C0C0C0", md: "none" },
-  backgroundColor: (theme) => alpha(theme.palette.grey[100], 0.75),
-  backdropFilter: "blur(12px)",
-  WebkitBackdropFilter: "blur(12px)",
+  position: "relative",
+  backgroundColor: "rgb(241 231 214 / 0.94)",
+  backgroundImage: "none",
+  backdropFilter: "blur(28px)",
+  WebkitBackdropFilter: "blur(28px)",
   display: "flex",
   flexDirection: "column",
   alignSelf: "stretch",
@@ -114,12 +117,96 @@ export const dashboardAsideSx = {
   maxHeight: { xs: "none", md: "100%" },
   minHeight: 0,
   minWidth: 0,
+  overflow: "hidden",
+};
+
+/**
+ * Text and controls sitting on the frost. Darker ink, and solid paper
+ * behind inputs and buttons so the pixels don't eat the contrast.
+ */
+export const chromeReadabilitySx = {
+  color: "#241D14",
+  "& .MuiTypography-body2, & .MuiTypography-caption, & .MuiFormLabel-root": {
+    color: "#3D3427",
+  },
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: "#FDFAF4",
+  },
+  "& .MuiOutlinedInput-notchedOutline": {
+    borderColor: "rgba(61, 52, 39, 0.38)",
+  },
+  "& .MuiToggleButton-root": {
+    backgroundColor: "#FDFAF4",
+    color: "#241D14",
+    borderColor: "rgba(61, 52, 39, 0.32)",
+    "&:hover": {
+      backgroundColor: "#E5D5BA",
+      color: "#241D14",
+    },
+    "&.Mui-selected, &.Mui-selected:hover": {
+      color: "#FDFAF4",
+      backgroundColor: "#1F6B58",
+      borderColor: "#1F6B58",
+    },
+    "&.Mui-selected:hover": {
+      backgroundColor: "#154F41",
+    },
+  },
+  "& .MuiButton-outlined": {
+    backgroundColor: "#FDFAF4",
+    borderColor: "rgba(31, 107, 88, 0.5)",
+  },
+};
+
+/** Scrolls the aside copy. The pixel veil stays fixed behind it. */
+export const dashboardAsideScrollSx = {
+  position: "relative",
+  zIndex: 1,
+  flex: 1,
+  minHeight: 0,
+  minWidth: 0,
+  display: "flex",
+  flexDirection: "column",
   overflowX: "hidden",
-  // Mobile: flow with page scroll. Desktop: this column scrolls when
-  // filters + lists are taller than the pane (Collapse does not pass a height).
   overflowY: { xs: "visible", md: "auto" },
   overscrollBehavior: { md: "contain" },
+  ...chromeReadabilitySx,
 };
+
+/** Same translucent card as the History sidebar filters. */
+export const glassPanelSx = {
+  p: 1.5,
+  borderRadius: 2,
+  border: "1px solid",
+  borderColor: (theme) => alpha(theme.palette.grey[600], 0.16),
+  backgroundColor: (theme) => alpha(theme.palette.common.white, 0.45),
+};
+
+export function GlassPanel({ children, sx = {} }) {
+  return <Box sx={[glassPanelSx, sx]}>{children}</Box>;
+}
+
+export function FrostedAside({
+  component = "aside",
+  sx,
+  glazed = false,
+  children,
+}) {
+  return (
+    <Box component={component} sx={[dashboardAsideSx, sx]}>
+      <PixelVeil />
+      <Box sx={dashboardAsideScrollSx}>
+        {glazed ? (
+          <Box sx={{ px: 2, pb: 2.5 }}>
+            <GlassPanel>{children}</GlassPanel>
+          </Box>
+        ) : (
+          children
+        )}
+      </Box>
+    </Box>
+  );
+}
 
 /** Main pane — flows under sidebar on mobile; scrolls alone on desktop. */
 export const dashboardMainSx = {

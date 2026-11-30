@@ -1,7 +1,7 @@
 "use client";
 
 import type { LiveWatchPublicViewer } from "@/lib/liveWatch/types";
-import { dashboardAsideSx } from "@/modules/Analytics/dashboardChrome";
+import { FrostedAside } from "@/modules/Analytics/dashboardChrome";
 import {
   SidebarDrawer,
   SidebarOpenButton,
@@ -53,10 +53,9 @@ export default function LiveWatchViewersRail({
   }
 
   return (
-    <Box
-      component="aside"
+    <FrostedAside
+      glazed
       sx={{
-        ...dashboardAsideSx,
         width: { xs: "100%", md: 232 },
         px: 1.75,
         py: 1.75,
@@ -81,7 +80,7 @@ export default function LiveWatchViewersRail({
         {title}
       </Typography>
       {list}
-    </Box>
+    </FrostedAside>
   );
 }
 

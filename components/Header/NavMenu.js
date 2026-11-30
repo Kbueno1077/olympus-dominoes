@@ -148,13 +148,12 @@ export default function NavMenu({ dense = false }) {
           flexShrink: 0,
           textTransform: "none",
           border: "1px solid",
-          borderColor: open ? "divider" : "transparent",
-          backgroundColor: open
-            ? (theme) => alpha(theme.palette.grey[700], 0.06)
-            : "transparent",
+          borderColor: "rgba(61, 52, 39, 0.32)",
+          backgroundColor: "#FDFAF4",
           "&:hover": {
-            backgroundColor: (theme) => alpha(theme.palette.grey[700], 0.08),
-            borderColor: "divider",
+            backgroundColor: "#E5D5BA",
+            color: "#241D14",
+            borderColor: "rgba(61, 52, 39, 0.32)",
           },
           "& .MuiButton-startIcon": {
             mr: dense ? 0 : 0.75,

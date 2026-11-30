@@ -603,6 +603,16 @@ export default function AnalyticsCompare({
             variant="outlined"
             fullWidth
             onClick={() => setPickerOpen(true)}
+            sx={{
+              color: "#241D14",
+              backgroundColor: "#FDFAF4",
+              borderColor: "rgba(61, 52, 39, 0.32)",
+              "&:hover": {
+                backgroundColor: "#E5D5BA",
+                color: "#241D14",
+                borderColor: "rgba(61, 52, 39, 0.32)",
+              },
+            }}
           >
             {t("statsComparePick")}
           </Button>
