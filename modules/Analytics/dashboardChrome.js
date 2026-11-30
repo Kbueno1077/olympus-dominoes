@@ -182,7 +182,7 @@ export const glassPanelSx = {
   backgroundColor: (theme) => alpha(theme.palette.common.white, 0.45),
 };
 
-export function GlassPanel({ children, sx }) {
+export function GlassPanel({ children, sx = {} }) {
   return <Box sx={[glassPanelSx, sx]}>{children}</Box>;
 }
 
