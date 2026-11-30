@@ -1,8 +1,10 @@
 "use client";
 
 import Iconify from "@/components/Iconify";
+import PixelVeil from "@/components/PixelVeil";
 import ActiveDatasetPlayersAccordion from "@/modules/Analytics/ActiveDatasetPlayersAccordion";
 import DatasetsPanel from "@/modules/Analytics/DatasetsPanel";
+import { GlassPanel, chromeReadabilitySx } from "@/modules/Analytics/dashboardChrome";
 import { useTranslation } from "@/i18n/useTranslation";
 import CloseIcon from "@mui/icons-material/Close";
 import {
@@ -38,16 +40,32 @@ export default function StatsDataDrawer({ open, onClose }: Props) {
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          backgroundColor: "background.paper",
+          backgroundColor: "rgb(241 231 214 / 0.94)",
+          backgroundImage: "none",
+          backdropFilter: "blur(28px)",
+          WebkitBackdropFilter: "blur(28px)",
         },
       }}
     >
+      <Box
+        sx={{
+          position: "relative",
+          display: "flex",
+          flexDirection: "column",
+          height: "100%",
+          minHeight: 0,
+          overflow: "hidden",
+        }}
+      >
+      <PixelVeil />
       <Stack
         direction="row"
         alignItems="flex-start"
         justifyContent="space-between"
         spacing={1}
         sx={{
+          position: "relative",
+          zIndex: 1,
           flexShrink: 0,
           px: 2.5,
           pt: 2.5,
@@ -67,9 +85,11 @@ export default function StatsDataDrawer({ open, onClose }: Props) {
                 flexShrink: 0,
               }}
             />
-            <Typography variant="h5">{t("statsDataTitle")}</Typography>
+            <Typography variant="h5" sx={{ color: "#241D14" }}>
+              {t("statsDataTitle")}
+            </Typography>
           </Stack>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          <Typography variant="body2" sx={{ color: "#3D3427" }}>
             {t("statsDataHint")}
           </Typography>
         </Box>
@@ -83,10 +103,13 @@ export default function StatsDataDrawer({ open, onClose }: Props) {
       </Stack>
       <Box
         sx={{
+          position: "relative",
+          zIndex: 1,
           flex: 1,
           minHeight: 0,
           overflowX: "hidden",
           overflowY: "auto",
+          ...chromeReadabilitySx,
           WebkitOverflowScrolling: "touch",
           overscrollBehavior: "contain",
           px: 2.5,
@@ -94,9 +117,14 @@ export default function StatsDataDrawer({ open, onClose }: Props) {
           pb: { xs: 4, sm: 2.5 },
         }}
       >
-        <DatasetsPanel embedded />
+        <GlassPanel>
+          <DatasetsPanel embedded />
+        </GlassPanel>
       </Box>
-      <ActiveDatasetPlayersAccordion />
+      <Box sx={{ position: "relative", zIndex: 1 }}>
+        <ActiveDatasetPlayersAccordion />
+      </Box>
+      </Box>
     </Drawer>
   );
 }

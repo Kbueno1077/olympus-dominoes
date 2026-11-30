@@ -1,5 +1,6 @@
 "use client";
 
+import PixelVeil from "@/components/PixelVeil";
 import { useTranslation } from "@/i18n/useTranslation";
 import { FONT_DISPLAY } from "@/muiTheme/typography";
 import CloseIcon from "@mui/icons-material/Close";
@@ -65,8 +66,6 @@ export function useMdUp() {
   return useAsideDesktop("md");
 }
 
-const paperBg = alpha("#F7F0E4", 0.98);
-
 export function SidebarOpenButton({
   label,
   onClick,
@@ -84,18 +83,24 @@ export function SidebarOpenButton({
         flexShrink: 0,
         px: 1.5,
         py: 1.15,
+        position: "relative",
+        overflow: "hidden",
         borderBottom: "1px solid #C0C0C0",
-        backgroundColor: (theme) => alpha(theme.palette.grey[100], 0.75),
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
+        backgroundColor: "rgb(241 231 214 / 0.94)",
+        backgroundImage: "none",
+        backdropFilter: "blur(28px)",
+        WebkitBackdropFilter: "blur(28px)",
       }}
     >
+      <PixelVeil />
       <Button
         fullWidth
         variant="outlined"
         onClick={onClick}
         startIcon={<MenuOpenOutlinedIcon />}
         sx={{
+          position: "relative",
+          zIndex: 1,
           justifyContent: "flex-start",
           py: 1.05,
           px: 1.5,
@@ -148,19 +153,25 @@ export function SidebarDrawer({
           width: "min(100%, 400px)",
           maxWidth: "100%",
           height: "100%",
+          overflow: "hidden",
           display: "flex",
           flexDirection: "column",
-          bgcolor: paperBg,
+          backgroundColor: "rgb(241 231 214 / 0.94)",
           backgroundImage: "none",
+          backdropFilter: "blur(28px)",
+          WebkitBackdropFilter: "blur(28px)",
         },
       }}
     >
+      <PixelVeil />
       <Stack
         direction="row"
         alignItems="flex-start"
         justifyContent="space-between"
         gap={1}
         sx={{
+          position: "relative",
+          zIndex: 1,
           px: 2,
           pt: 2,
           pb: 1.5,
@@ -200,6 +211,8 @@ export function SidebarDrawer({
       </Stack>
       <Box
         sx={{
+          position: "relative",
+          zIndex: 1,
           flex: 1,
           minHeight: 0,
           overflow: "auto",

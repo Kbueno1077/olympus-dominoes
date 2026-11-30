@@ -62,12 +62,9 @@ function DatasetAction({
         border: "1px solid",
         borderColor: (theme: Theme) =>
           danger
-            ? alpha(theme.palette.error.main, 0.35)
-            : theme.palette.divider,
-        backgroundColor: (theme: Theme) =>
-          danger
-            ? alpha(theme.palette.error.main, 0.06)
-            : theme.palette.background.paper,
+            ? alpha(theme.palette.error.main, 0.55)
+            : alpha(theme.palette.primary.main, 0.4),
+        backgroundColor: "#FDFAF4",
         color: danger ? "error.main" : "primary.main",
         display: "inline-flex",
         alignItems: "center",
@@ -80,10 +77,7 @@ function DatasetAction({
         "&:hover": disabled
           ? undefined
           : {
-              backgroundColor: (theme: Theme) =>
-                danger
-                  ? alpha(theme.palette.error.main, 0.1)
-                  : alpha(theme.palette.primary.main, 0.06),
+              backgroundColor: danger ? "#F4DAD5" : "#E7F2ED",
             },
       }}
     >
@@ -217,12 +211,12 @@ export default function DatasetsPanel({
           </Typography>
         </Stack>
       )}
-      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        {t("datasetsHint")}
-      </Typography>
+          <Typography variant="body2" sx={{ color: "#241D14" }}>
+            {t("datasetsHint")}
+          </Typography>
 
       {registry.datasets.length === 0 ? (
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        <Typography variant="body2" sx={{ color: "#241D14" }}>
           {t("datasetsEmpty")}
         </Typography>
       ) : (
@@ -240,11 +234,10 @@ export default function DatasetsPanel({
                   borderRadius: "12px",
                   border: "1px solid",
                   borderColor: (theme: Theme) =>
-                    active ? theme.palette.primary.main : theme.palette.divider,
-                  backgroundColor: (theme: Theme) =>
                     active
-                      ? alpha(theme.palette.primary.main, 0.08)
-                      : theme.palette.background.default,
+                      ? theme.palette.primary.main
+                      : alpha(theme.palette.grey[800], 0.28),
+                  backgroundColor: active ? "#E7F2ED" : "#FDFAF4",
                 }}
               >
                 <Box
@@ -289,11 +282,8 @@ export default function DatasetsPanel({
                       display: "grid",
                       placeItems: "center",
                       flexShrink: 0,
-                      backgroundColor: (theme: Theme) =>
-                        active
-                          ? alpha(theme.palette.primary.main, 0.14)
-                          : alpha(theme.palette.text.secondary, 0.08),
-                      color: active ? "primary.main" : "text.secondary",
+                      backgroundColor: active ? "#1F6B58" : "#EFE5D3",
+                      color: active ? "#FDFAF4" : "#241D14",
                     }}
                   >
                     <Iconify
@@ -306,7 +296,7 @@ export default function DatasetsPanel({
                       flex: 1,
                       minWidth: 0,
                       fontWeight: active ? 700 : 500,
-                      color: active ? "primary.dark" : "text.primary",
+                      color: "#241D14",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
@@ -322,9 +312,8 @@ export default function DatasetsPanel({
                         flexShrink: 0,
                         height: 24,
                         fontWeight: 600,
-                        color: "primary.dark",
-                        backgroundColor: (theme: Theme) =>
-                          alpha(theme.palette.primary.main, 0.16),
+                        color: "#FDFAF4",
+                        backgroundColor: "#1F6B58",
                       }}
                     />
                   ) : null}
@@ -402,10 +391,9 @@ export default function DatasetsPanel({
           px: 1.5,
           borderRadius: "10px",
           border: "1px solid",
-          borderColor: "primary.main",
-          backgroundColor: (theme: Theme) =>
-            alpha(theme.palette.primary.main, 0.08),
-          color: "primary.dark",
+          borderColor: "#1F6B58",
+          backgroundColor: "#FDFAF4",
+          color: "#0D382E",
           font: "inherit",
           fontWeight: 600,
           fontSize: 14,
@@ -417,8 +405,7 @@ export default function DatasetsPanel({
           "&:hover": busy
             ? undefined
             : {
-                backgroundColor: (theme: Theme) =>
-                  alpha(theme.palette.primary.main, 0.12),
+                backgroundColor: "#E7F2ED",
               },
         }}
       >
@@ -449,7 +436,7 @@ export default function DatasetsPanel({
               {t("syncJosesCoefficient")}
             </Typography>
           </Stack>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          <Typography variant="body2" sx={{ color: "#241D14" }}>
             {t("syncJosesCoefficientHint")}
           </Typography>
           <Button
@@ -461,7 +448,14 @@ export default function DatasetsPanel({
               minHeight: 44,
               borderRadius: "10px",
               textTransform: "none",
-              fontWeight: 600,
+              fontWeight: 700,
+              color: "#0D382E",
+              backgroundColor: "#FDFAF4",
+              borderColor: "#1F6B58",
+              "&:hover": {
+                backgroundColor: "#E7F2ED",
+                borderColor: "#0D382E",
+              },
             }}
           >
             {t("syncJosesCoefficient")}

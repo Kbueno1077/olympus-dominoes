@@ -12,6 +12,7 @@ import {
   dashboardShellSx,
   dashboardTwinAsideMainSx,
   dashboardTwinAsideShellSx,
+  glassPanelSx,
 } from "@/modules/Analytics/dashboardChrome";
 import { useAnalytics } from "@/lib/analytics/AnalyticsProvider";
 import { buildHistoryMatchCompareLaunch } from "@/lib/analytics/compareLaunch";
@@ -670,6 +671,7 @@ export default function History() {
       <DashboardAside
         title={t("historyTitle")}
         desktopAt={twinAsides ? "lg" : "md"}
+        glazed={false}
       >
           <Box
             sx={{
@@ -685,16 +687,7 @@ export default function History() {
               alignItems: "stretch",
             }}
           >
-            <Box
-              sx={{
-                p: 1.5,
-                borderRadius: 2,
-                border: "1px solid",
-                borderColor: (theme) => alpha(theme.palette.grey[600], 0.16),
-                backgroundColor: (theme) =>
-                  alpha(theme.palette.common.white, 0.45),
-              }}
-            >
+            <Box sx={glassPanelSx}>
               <Typography
                 variant="overline"
                 component="p"
@@ -919,6 +912,16 @@ export default function History() {
                 variant="outlined"
                 fullWidth
                 onClick={() => setPickerOpen(true)}
+                sx={{
+                  color: "#241D14",
+                  backgroundColor: "#FDFAF4",
+                  borderColor: "rgba(61, 52, 39, 0.32)",
+                  "&:hover": {
+                    backgroundColor: "#E5D5BA",
+                    color: "#241D14",
+                    borderColor: "rgba(61, 52, 39, 0.32)",
+                  },
+                }}
               >
                 {t("statsComparePick")}
               </Button>

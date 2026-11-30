@@ -15,6 +15,8 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
+import PixelVeil from "@/components/PixelVeil";
+import { chromeReadabilitySx } from "@/modules/Analytics/dashboardChrome";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -66,24 +68,31 @@ export default function Header() {
       elevation={0}
       color="inherit"
       sx={{
-        // Frosted bone chrome — shared with Stats/Compare sidebars.
-        backgroundColor: alpha(theme.palette.grey[100], 0.75),
+        backgroundColor: "rgb(241 231 214 / 0.94)",
         backgroundImage: "none",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
+        backdropFilter: "blur(28px)",
+        WebkitBackdropFilter: "blur(28px)",
         color: "text.primary",
         borderBottom: `1px solid ${alpha(
           theme.palette.grey[600],
-          isScrolled ? 0.2 : 0
+          isScrolled ? 0.16 : 0
         )}`,
-        boxShadow: isScrolled ? theme.customShadows.z8 : "none",
-        transition: "border-color 200ms ease, box-shadow 200ms ease",
+        boxShadow: "none",
+        height: HEADER_PX,
+        overflow: "hidden",
+        transition: "border-color 200ms ease",
         viewTransitionName: "site-header",
       }}
     >
+      <PixelVeil />
       <Container
         maxWidth={false}
-        sx={{ px: { xs: 1.5, sm: 2, md: 2.5 } }}
+        sx={{
+          position: "relative",
+          zIndex: 1,
+          px: { xs: 1.5, sm: 2, md: 2.5 },
+          ...chromeReadabilitySx,
+        }}
       >
         <Toolbar
           variant="regular"
@@ -119,7 +128,7 @@ export default function Header() {
                 sx={{
                   textDecoration: "none",
                   color: "inherit",
-                  minWidth: 0,
+                  width: "fit-content",
                   maxWidth: "100%",
                 }}
               >
@@ -177,13 +186,14 @@ export default function Header() {
               onClick={() => setDataDrawerOpen(true)}
               sx={{
                 color: "text.primary",
+                backgroundColor: "#FDFAF4",
                 border: "1px solid",
-                borderColor: "transparent",
+                borderColor: "rgba(61, 52, 39, 0.32)",
                 borderRadius: 1.5,
                 "&:hover": {
-                  backgroundColor: (muiTheme) =>
-                    alpha(muiTheme.palette.grey[700], 0.08),
-                  borderColor: "divider",
+                  backgroundColor: "#E5D5BA",
+                  color: "#241D14",
+                  borderColor: "rgba(61, 52, 39, 0.32)",
                 },
               }}
             >

@@ -33,14 +33,18 @@ export default function Button(theme) {
           },
         },
         containedPrimary: {
+          color: theme.palette.primary.contrastText,
           backgroundColor: theme.palette.primary.main,
           "&:hover": {
+            color: theme.palette.primary.contrastText,
             backgroundColor: theme.palette.primary.dark,
           },
         },
         containedSecondary: {
+          color: theme.palette.secondary.contrastText,
           backgroundColor: theme.palette.secondary.main,
           "&:hover": {
+            color: theme.palette.secondary.contrastText,
             backgroundColor: theme.palette.secondary.dark,
           },
         },
@@ -54,8 +58,8 @@ export default function Button(theme) {
         outlined: {
           borderColor: alpha(theme.palette.grey[700], 0.28),
           "&:hover": {
-            borderColor: "currentColor",
-            backgroundColor: alpha(theme.palette.grey[700], 0.05),
+            borderColor: alpha(theme.palette.grey[800], 0.45),
+            backgroundColor: alpha(theme.palette.grey[800], 0.06),
           },
         },
         outlinedInherit: {

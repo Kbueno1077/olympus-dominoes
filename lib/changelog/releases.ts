@@ -20,6 +20,18 @@ export type ChangelogRelease = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "unreleased",
+    date: null,
+    summary:
+      "The top bar and side panels sit on frosted paper, and hovers stay readable.",
+    highlights: [
+      "The top bar and the side panels share a frosted paper wash with a slow pixel flicker.",
+      "History, Stats, Compare, Leaderboard, F-lab, and Data sets use the same glassy card.",
+      "Hovering the menu, the folder, and Choose players warms to the same bone as the Tiles buttons.",
+      "Selected green stays light on dark, and ranking rows stay solid so the pixel grid does not show through.",
+    ],
+  },
+  {
     version: "4.11.0",
     date: "2026-11-29",
     schema: 25,

@@ -3,7 +3,6 @@
 import DashboardAside from "@/modules/Analytics/DashboardAside";
 import DashboardEmptyState from "@/modules/Analytics/DashboardEmptyState";
 import {
-  JOSES_ACCENT,
   dashboardMainSx,
   dashboardShellSx,
 } from "@/modules/Analytics/dashboardChrome";
@@ -28,7 +27,6 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
@@ -105,7 +103,7 @@ export default function Leaderboard() {
 
           <Typography
             variant="caption"
-            sx={{ color: "text.secondary", display: "block", mb: 1.5 }}
+            sx={{ color: "#3D3427", display: "block", mb: 1.5 }}
           >
             {t("dashboardViewingDataset", { name: datasetLabel })}
             {" · "}
@@ -113,18 +111,19 @@ export default function Leaderboard() {
           </Typography>
 
           {leaderboard.length === 0 ? (
-            <Typography sx={{ color: "text.secondary" }}>
+            <Typography sx={{ color: "#3D3427" }}>
               {t("statsNoData")}
             </Typography>
           ) : (
             <Stack
               sx={{
                 border: "1px solid",
-                borderColor: (theme) => alpha(theme.palette.grey[600], 0.16),
+                borderColor: "rgba(61, 52, 39, 0.28)",
                 borderRadius: 2,
                 overflow: "hidden",
-                backgroundColor: (theme) =>
-                  alpha(theme.palette.common.white, 0.35),
+                backgroundColor: "#FDFAF4",
+                position: "relative",
+                zIndex: 1,
               }}
             >
               {leaderboard.map((row, index) => (
@@ -142,18 +141,22 @@ export default function Leaderboard() {
                     border: 0,
                     borderBottom:
                       index < leaderboard.length - 1 ? "1px solid" : 0,
-                    borderColor: (theme) =>
-                      alpha(theme.palette.grey[600], 0.12),
-                    backgroundColor: "transparent",
+                    borderColor: "rgba(61, 52, 39, 0.14)",
+                    backgroundColor: "#FDFAF4",
+                    backgroundImage: "none",
                     borderRadius: 0,
                     px: { xs: 1.5, sm: 2 },
                     py: 1.35,
                     cursor: "pointer",
-                    color: "inherit",
+                    color: "#241D14",
                     font: "inherit",
                     "&:hover": {
-                      backgroundColor: (theme) =>
-                        alpha(theme.palette.grey[700], 0.05),
+                      backgroundColor: "#241D14",
+                      "& .MuiTypography-root": { color: "#FDFAF4" },
+                      "& .MuiChip-root": {
+                        color: "#241D14",
+                        backgroundColor: "#FDFAF4",
+                      },
                     },
                     "&:focus-visible": {
                       outline: "2px solid",
@@ -166,9 +169,9 @@ export default function Leaderboard() {
                     sx={{
                       width: 28,
                       flexShrink: 0,
-                      color: "text.secondary",
+                      color: "#241D14",
                       fontVariantNumeric: "tabular-nums",
-                      fontWeight: 600,
+                      fontWeight: 700,
                       fontSize: 14,
                     }}
                   >
@@ -183,7 +186,10 @@ export default function Leaderboard() {
                       sx={{ minWidth: 0 }}
                     >
                       <Typography
-                        sx={{ fontWeight: row.isMyself ? 700 : 600 }}
+                        sx={{
+                          fontWeight: row.isMyself ? 700 : 600,
+                          color: "#241D14",
+                        }}
                         noWrap
                       >
                         {row.playerName}
@@ -202,7 +208,7 @@ export default function Leaderboard() {
                     </Stack>
                     <Typography
                       variant="caption"
-                      sx={{ color: "text.secondary" }}
+                      sx={{ color: "#3D3427" }}
                     >
                       {t("statsRecord", {
                         wins: row.gamesWon,
@@ -214,7 +220,7 @@ export default function Leaderboard() {
                   <Typography
                     sx={{
                       fontWeight: 700,
-                      color: JOSES_ACCENT,
+                      color: "#3F2A5C",
                       fontVariantNumeric: "tabular-nums",
                       fontSize: 15,
                       flexShrink: 0,

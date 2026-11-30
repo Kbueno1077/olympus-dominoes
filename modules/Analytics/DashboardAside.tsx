@@ -1,6 +1,6 @@
 "use client";
 
-import { dashboardAsideSx } from "@/modules/Analytics/dashboardChrome";
+import { FrostedAside, GlassPanel } from "@/modules/Analytics/dashboardChrome";
 import {
   AsideDrawerProvider,
   SidebarDrawer,
@@ -21,6 +21,10 @@ type Props = {
   filtersLabel?: ReactNode;
   /** Extra aside sx (e.g. `{ p: 0 }`). */
   sx?: object;
+  /**
+   * Wrap the body in the History glass card. History already builds its own.
+   */
+  glazed?: boolean;
   /** Full rail from this breakpoint; drawers below. Default md (900). */
   desktopAt?: AsideDesktopAt;
 };
@@ -36,6 +40,7 @@ export default function DashboardAside({
   children = null,
   filtersLabel = null,
   sx = {},
+  glazed = true,
   desktopAt = "md",
 }: Props) {
   const isDesktop = useAsideDesktop(desktopAt);
@@ -64,13 +69,7 @@ export default function DashboardAside({
   return (
     <AsideDrawerProvider close={close} isMobileDrawer={!isDesktop}>
       {isDesktop ? (
-        <Box
-          component="aside"
-          sx={{
-            ...dashboardAsideSx,
-            ...sx,
-          }}
-        >
+        <FrostedAside sx={sx}>
           <Box sx={{ px: 2, pt: 3, pb: 1.5 }}>
             <Typography variant="h5" sx={{ mb: subtitle ? 0.25 : 0 }}>
               {title}
@@ -84,8 +83,12 @@ export default function DashboardAside({
               </Typography>
             ) : null}
           </Box>
-          {body}
-        </Box>
+          {body ? (
+            <Box sx={{ px: 2, pb: 2.5 }}>
+              {glazed ? <GlassPanel>{body}</GlassPanel> : body}
+            </Box>
+          ) : null}
+        </FrostedAside>
       ) : hasBody ? (
         <Box sx={{ flexShrink: 0 }}>
           <SidebarOpenButton
@@ -100,7 +103,13 @@ export default function DashboardAside({
             title={title}
             subtitle={subtitle}
           >
-            {body}
+            {glazed ? (
+              <Box sx={{ px: 2, pb: 2.5 }}>
+                <GlassPanel>{body}</GlassPanel>
+              </Box>
+            ) : (
+              body
+            )}
           </SidebarDrawer>
         </Box>
       ) : null}
