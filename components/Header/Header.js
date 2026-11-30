@@ -15,7 +15,7 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
-import PixelVeil from "@/components/PixelVeil";
+import PixelVeil, { FrostBackdrop } from "@/components/PixelVeil";
 import { chromeReadabilitySx } from "@/modules/Analytics/dashboardChrome";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -68,10 +68,8 @@ export default function Header() {
       elevation={0}
       color="inherit"
       sx={{
-        backgroundColor: "rgb(241 231 214 / 0.94)",
+        backgroundColor: "transparent",
         backgroundImage: "none",
-        backdropFilter: "blur(28px)",
-        WebkitBackdropFilter: "blur(28px)",
         color: "text.primary",
         borderBottom: `1px solid ${alpha(
           theme.palette.grey[600],
@@ -84,6 +82,7 @@ export default function Header() {
         viewTransitionName: "site-header",
       }}
     >
+      <FrostBackdrop />
       <PixelVeil />
       <Container
         maxWidth={false}
