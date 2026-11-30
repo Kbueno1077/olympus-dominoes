@@ -29,6 +29,7 @@ export const CHANGELOG: ChangelogRelease[] = [
       "History, Stats, Compare, Leaderboard, F-lab, and Data sets use the same glassy card.",
       "Hovering the menu, the folder, and Choose players warms to the same bone as the Tiles buttons.",
       "Selected green stays light on dark, and ranking rows stay solid so the pixel grid does not show through.",
+      "The frosted pixels ease in and out instead of blinking.",
     ],
   },
   {
