@@ -141,8 +141,6 @@ export default function HistorySessionStats({
     <FrostedAside
       glazed
       sx={{
-        borderRight: "none",
-        borderLeft: "1px solid #C0C0C0",
         borderTop: "none",
         borderBottom: "none",
         width: { md: 320, lg: 380 },
