@@ -20,30 +20,19 @@ export type ChangelogRelease = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
-    version: "unreleased",
-    date: null,
-    summary:
-      "The top bar and side panels sit on frosted paper, and hovers stay readable.",
-    highlights: [
-      "The top bar and the side panels share a frosted paper wash with a slow pixel flicker.",
-      "History, Stats, Compare, Leaderboard, F-lab, and Data sets use the same glassy card.",
-      "Hovering the menu, the folder, and Choose players warms to the same bone as the Tiles buttons.",
-      "Selected green stays light on dark, and ranking rows stay solid so the pixel grid does not show through.",
-      "The frosted pixels ease in and out instead of blinking.",
-    ],
-  },
-  {
     version: "4.11.0",
     date: "2026-11-29",
     schema: 25,
     summary:
-      "Play with bots can wait for you, setup uses the same words as the phone, and the home cards stay short.",
+      "Play with bots can wait for you, setup uses the same words as the phone, and the bar and side panels look like frosted paper.",
     highlights: [
       "Home lists Table, Play, and Record in three columns.",
       "Play with bots: Slow, Normal, or Fast for how long the bots think and how the tiles move.",
       "Leave a bot table and end it, or close it without ending. Home offers to continue while that table is still open.",
       "The score notepad and Play with bots use the same words as the phone: Players, Tiles, Format, and Race to.",
       "The Phone and Web cards on the home page no longer open a See how list.",
+      "The top bar and the side panels look like frosted paper, and the pixels shift slowly.",
+      "The side panels share the same light card.",
     ],
   },
   {
