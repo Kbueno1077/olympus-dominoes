@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const APK_RELEASE_URL =
-  "https://github.com/Kbueno1077/olympus-dominoes/releases/download/android-4.9/olympus-dominoes.v4.9.apk";
+  "https://github.com/Kbueno1077/olympus-dominoes/releases/download/android-4.11/olympus-dominoes.v4.11.0.apk";
 
 const nextConfig = {
   // Next 16 writes AGENTS.md / CLAUDE.md on `next dev` unless this is off.
@@ -13,6 +13,11 @@ const nextConfig = {
     // 174MB APK cannot ship in the Vercel deployment. Local `next dev` serves
     // `public/downloads/`; production 302s the same path to the GitHub Release.
     if (process.env.VERCEL || process.env.NODE_ENV === "production") {
+      rules.push({
+        source: "/downloads/olympus-dominoes.v4.11.0.apk",
+        destination: APK_RELEASE_URL,
+        permanent: false,
+      });
       rules.push({
         source: "/downloads/olympus-dominoes.v4.9.apk",
         destination: APK_RELEASE_URL,
