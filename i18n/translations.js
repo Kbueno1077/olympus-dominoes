@@ -1105,6 +1105,9 @@ const en = {
   playRearrangeDrag: "drag to reorder",
   playOrganizeHand: "Organize hand by suits and pips",
   playOrganize: "Organize",
+  playHideOtherHands: "Hide other hands",
+  playHideOtherHandsHint:
+    "Names only, like on a phone, so the table has more space.",
   playFlipTileHint: "tap to flip",
   playEmptyHand: "Empty",
   playSeatYou: "You",
@@ -2293,6 +2296,9 @@ const es = {
   playRearrangeDrag: "arrastra para reordenar",
   playOrganizeHand: "Organizar mano por palos y pips",
   playOrganize: "Organizar",
+  playHideOtherHands: "Ocultar las otras manos",
+  playHideOtherHandsHint:
+    "Solo los nombres, como en el teléfono, para dejar más espacio en la mesa.",
   playFlipTileHint: "toca para girar",
   playEmptyHand: "Vacía",
   playSeatYou: "Tú",

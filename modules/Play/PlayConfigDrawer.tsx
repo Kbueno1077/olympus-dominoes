@@ -27,6 +27,7 @@ import {
   Drawer,
   IconButton,
   List,
+  Switch,
   ListItemButton,
   ListItemIcon,
   ListItemText,
@@ -63,6 +64,12 @@ export type PlayDebugLogControls = {
   onToggle: () => void;
 };
 
+/** Wide screens only. Hides the other hands so the table can use that space. */
+export type PlayWideTableControls = {
+  hideOtherHands: boolean;
+  onChange: (next: boolean) => void;
+};
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -72,6 +79,8 @@ type Props = {
   botBrain?: PlayBotBrainControls | null;
   /** Hand event log — only while a match is in progress. */
   debugLog?: PlayDebugLogControls | null;
+  /** Present only while the wide table is on screen. */
+  wideTable?: PlayWideTableControls | null;
 };
 
 type ConfigSection = "pace" | "difficulty" | "debug" | "language";
@@ -147,6 +156,7 @@ export default function PlayConfigDrawer({
   pace = null,
   botBrain = null,
   debugLog = null,
+  wideTable = null,
 }: Props) {
   const { t, language, setLanguage } = useTranslation() as {
     t: (key: string, values?: Record<string, string | number>) => string;
@@ -266,6 +276,38 @@ export default function PlayConfigDrawer({
           gap: 1.25,
         }}
       >
+        {wideTable ? (
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={1.5}
+            sx={{
+              px: 1.5,
+              py: 1.1,
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: "12px",
+              bgcolor: "background.paper",
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                {t("playHideOtherHands")}
+              </Typography>
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {t("playHideOtherHandsHint")}
+              </Typography>
+            </Box>
+            <Switch
+              checked={wideTable.hideOtherHands}
+              onChange={(_event, checked) => wideTable.onChange(checked)}
+              inputProps={{ "aria-label": t("playHideOtherHands") }}
+              sx={{ flexShrink: 0 }}
+            />
+          </Stack>
+        ) : null}
+
         {pace && (
           <Accordion
             disableGutters
