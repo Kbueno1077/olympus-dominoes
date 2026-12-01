@@ -2,6 +2,7 @@
 
 import { pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
 import { useTranslation } from "@/i18n/useTranslation";
+import SortOutlined from "@mui/icons-material/SortOutlined";
 import {
   Button,
   Dialog,
@@ -16,6 +17,7 @@ type Props = {
   open: boolean;
   onChooseYou: () => void;
   onChoosePartner: () => void;
+  onOrganize: () => void;
 };
 
 /**
@@ -26,6 +28,7 @@ export default function PlayOpenerDialog({
   open,
   onChooseYou,
   onChoosePartner,
+  onOrganize,
 }: Props) {
   const { t } = useTranslation();
 
@@ -54,31 +57,44 @@ export default function PlayOpenerDialog({
         </Typography>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2.5, gap: 1, flexWrap: "wrap" }}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1}
-          sx={{ width: "100%" }}
-        >
-          <Button
-            fullWidth
-            variant="contained"
-            color="primary"
-            onPointerDown={tapFeedback}
-            onClick={onChooseYou}
-            sx={pressableSx}
-          >
-            {t("playChooseOpenerYou")}
-          </Button>
+        <Stack spacing={1} sx={{ width: "100%" }}>
           <Button
             fullWidth
             variant="outlined"
-            color="primary"
+            color="inherit"
+            startIcon={<SortOutlined sx={{ fontSize: 18 }} />}
             onPointerDown={tapFeedback}
-            onClick={onChoosePartner}
+            onClick={onOrganize}
             sx={pressableSx}
           >
-            {t("playChooseOpenerPartner")}
+            {t("playOrganize")}
           </Button>
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1}
+            sx={{ width: "100%" }}
+          >
+            <Button
+              fullWidth
+              variant="contained"
+              color="primary"
+              onPointerDown={tapFeedback}
+              onClick={onChooseYou}
+              sx={pressableSx}
+            >
+              {t("playChooseOpenerYou")}
+            </Button>
+            <Button
+              fullWidth
+              variant="outlined"
+              color="primary"
+              onPointerDown={tapFeedback}
+              onClick={onChoosePartner}
+              sx={pressableSx}
+            >
+              {t("playChooseOpenerPartner")}
+            </Button>
+          </Stack>
         </Stack>
       </DialogActions>
     </Dialog>
