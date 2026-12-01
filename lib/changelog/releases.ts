@@ -33,6 +33,8 @@ export const CHANGELOG: ChangelogRelease[] = [
       "The Phone and Web cards on the home page no longer open a See how list.",
       "The top bar and the side panels look like frosted paper, and the pixels shift slowly.",
       "The side panels share the same light card.",
+      "When a hand ends, you can look at the table before you open the scorepad or deal the next hand.",
+      "When your team opens, you can organize your tiles before you choose who leads.",
     ],
   },
   {

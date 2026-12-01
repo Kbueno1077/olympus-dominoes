@@ -50,8 +50,11 @@ import {
 import { useTranslation } from "@/i18n/useTranslation";
 import { organizeHand, setConfig } from "@/lib/play/tiles";
 import { useMatchStore } from "@/lib/matchStore";
+import ArrowBack from "@mui/icons-material/ArrowBack";
+import ArrowForward from "@mui/icons-material/ArrowForward";
 import AutoModeOutlined from "@mui/icons-material/AutoModeOutlined";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import SortOutlined from "@mui/icons-material/SortOutlined";
 import SwapHorizOutlined from "@mui/icons-material/SwapHorizOutlined";
 import LogoutOutlined from "@mui/icons-material/LogoutOutlined";
@@ -159,6 +162,7 @@ export default function PlayGame() {
     null
   );
   const [flight, setFlight] = useState<TileFlight | null>(null);
+  const [peekTable, setPeekTable] = useState(false);
   const [passFlash, setPassFlash] = useState<{
     seatIndex: number;
     nameKey: string;
@@ -209,6 +213,10 @@ export default function PlayGame() {
   }, []);
 
   const game = match?.current ?? null;
+
+  useEffect(() => {
+    if (game?.phase !== "finished") setPeekTable(false);
+  }, [game?.phase, game?.handIndex]);
 
   const clearPassFlashTimer = useCallback(() => {
     if (passFlashTimerRef.current != null) {
@@ -764,6 +772,7 @@ export default function PlayGame() {
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
+          pointerEvents: peekTable ? "none" : "auto",
           px: { xs: 0.4, sm: 1, md: 1.5 },
           pt: { xs: 0.25, sm: 0.5 },
           pb: { xs: "max(4px, env(safe-area-inset-bottom))", sm: 0.75 },
@@ -868,7 +877,14 @@ export default function PlayGame() {
                     boxShadow: `inset 0 2px 10px ${alpha("#000", 0.4)}`,
                   }}
                 >
-                  <Box sx={{ position: "absolute", inset: { xs: 3, sm: 4 } }}>
+                  <Box
+                    sx={{
+                      position: "absolute",
+                      inset: { xs: 3, sm: 4 },
+                      pointerEvents:
+                        game.phase === "finished" ? "none" : "auto",
+                    }}
+                  >
                     <PlayChain
                       chain={game.chain}
                       openingTileId={game.openingTileId}
@@ -973,7 +989,36 @@ export default function PlayGame() {
                   )}
 
                   <AnimatePresence>
-                    {game.phase === "finished" && (
+                    {game.phase === "finished" && peekTable && (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="inherit"
+                        startIcon={<ArrowBack sx={{ fontSize: 18 }} />}
+                        onPointerDown={tapFeedback}
+                        onClick={() => setPeekTable(false)}
+                        sx={{
+                          ...pressableSx,
+                          position: "absolute",
+                          top: 8,
+                          right: 8,
+                          zIndex: 6,
+                          pointerEvents: "auto",
+                          color: "#1A120C",
+                          backgroundColor: "#FDF8EE",
+                          fontWeight: 800,
+                          boxShadow: `0 6px 16px ${alpha("#000", 0.28)}`,
+                          "&&:hover": {
+                            color: "#1A120C",
+                            backgroundColor: "#E5D5BA",
+                          },
+                        }}
+                      >
+                        {t("playSeeTableBack")}
+                      </Button>
+                    )}
+
+                    {game.phase === "finished" && !peekTable && (
                       <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -1182,6 +1227,9 @@ export default function PlayGame() {
                                 <Button
                                   variant="outlined"
                                   size="small"
+                                  startIcon={
+                                    <MenuBookOutlined sx={{ fontSize: 18 }} />
+                                  }
                                   onPointerDown={tapFeedback}
                                   onClick={() => setNotesOpen(true)}
                                   sx={pressableSx}
@@ -1191,6 +1239,9 @@ export default function PlayGame() {
                                 <Button
                                   variant="contained"
                                   size="small"
+                                  startIcon={
+                                    <ArrowForward sx={{ fontSize: 18 }} />
+                                  }
                                   onPointerDown={tapFeedback}
                                   onClick={continueAfterHand}
                                   sx={pressableSx}
@@ -1198,6 +1249,19 @@ export default function PlayGame() {
                                   {t("playNextHand")}
                                 </Button>
                               </Stack>
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                fullWidth
+                                startIcon={
+                                  <VisibilityOutlined sx={{ fontSize: 18 }} />
+                                }
+                                onPointerDown={tapFeedback}
+                                onClick={() => setPeekTable(true)}
+                                sx={{ ...pressableSx, mt: 1.25 }}
+                              >
+                                {t("playSeeTable")}
+                              </Button>
                             </>
                           ) : null}
                         </Box>
@@ -1575,6 +1639,7 @@ export default function PlayGame() {
 
       <PlayOpenerDialog
         open={game.awaitingOpenerChoice}
+        onOrganize={handleOrganizeHand}
         onChooseYou={() => handleChooseOpener(0)}
         onChoosePartner={() => {
           if (partnerSeat) handleChooseOpener(partnerSeat.index);
