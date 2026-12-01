@@ -83,6 +83,7 @@ import {
 type SeatPos = "top" | "left" | "right" | "bottom";
 
 const AUTO_PASS_KEY = "olympus-play-auto-pass";
+const HIDE_OTHER_HANDS_KEY = "olympus-play-hide-other-hands";
 
 type PendingFlight = {
   tileId: string;
@@ -157,6 +158,16 @@ export default function PlayGame() {
       return false;
     }
   });
+  const [hideOtherHands, setHideOtherHands] = useState(false);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(HIDE_OTHER_HANDS_KEY) === "1") {
+        setHideOtherHands(true);
+      }
+    } catch {
+      /* private mode */
+    }
+  }, []);
   const [rearrangeMode, setRearrangeMode] = useState(false);
   const [pendingFlight, setPendingFlight] = useState<PendingFlight | null>(
     null
@@ -724,16 +735,17 @@ export default function PlayGame() {
   );
   const turnActive = game.phase === "playing" && !game.awaitingOpenerChoice;
   /** Same height for every control in the table action bar. */
-  /** Action bar: taller tap targets on phones; width stays compact. */
-  const actionHeight = { xs: 39, sm: 36 } as const;
-  const actionWidth = { xs: 34, sm: 36 } as const;
+  /** Mobile layout: another 20% off the already-reduced phone controls. */
+  const actionHeight = compact ? 23 : 36;
+  const actionWidth = compact ? 23 : 36;
+  const actionIconSize = compact ? 12 : 19;
   const actionBtnSx = {
     height: actionHeight,
     minHeight: actionHeight,
     minWidth: actionWidth,
-    px: { xs: 1, sm: 1.15 },
+    px: compact ? 0.5 : 1.15,
     py: 0,
-    fontSize: { xs: 12, sm: 13 },
+    fontSize: compact ? 8 : 13,
     fontWeight: 800,
     borderRadius: 1,
     lineHeight: 1,
@@ -746,7 +758,7 @@ export default function PlayGame() {
   /** Same clearance from every stand lip to the wood table edge. */
   const seatTableGap = { xs: 0.5, sm: 1.25 };
   /** Phones: corner chips; sm+ keeps wooden stands. */
-  const useChips = compact;
+  const useChips = compact || hideOtherHands;
 
   const seatChip = (
     pos: SeatPos,
@@ -1270,25 +1282,24 @@ export default function PlayGame() {
                   </AnimatePresence>
                 </Box>
 
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  spacing={0.5}
+                <Box
                   sx={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr auto 1fr",
+                    alignItems: "center",
+                    columnGap: { xs: 0.35, sm: 0.5 },
                     flexShrink: 0,
-                    mt: { xs: landscapePhone ? "2px" : "3px", sm: "6px" },
-                    px: { xs: 0.4, sm: 0.75 },
-                    py: { xs: landscapePhone ? 0.2 : 0.35, sm: 0.45 },
+                    mt: { xs: "2px", sm: "6px" },
+                    px: { xs: 0.35, sm: 0.75 },
+                    py: { xs: 0.15, sm: 0.45 },
                     borderRadius: { xs: "6px", sm: "8px" },
                     background: alpha("#1A120C", 0.42),
                     boxShadow: `inset 0 1px 3px ${alpha("#000", 0.3)}`,
                     minWidth: 0,
                   }}
                 >
-                  {/* Left: pass callout */}
                   <Box
                     sx={{
-                      flex: "1 1 0",
                       minWidth: 0,
                       display: "flex",
                       alignItems: "center",
@@ -1345,7 +1356,7 @@ export default function PlayGame() {
                   {/* Center: Auto-pass — Organize — Rearrange — Pass/Draw */}
                   <Stack
                     direction="row"
-                    spacing={0.45}
+                    spacing={{ xs: 0.25, sm: 0.45 }}
                     alignItems="center"
                     justifyContent="center"
                     sx={{ flexShrink: 0 }}
@@ -1380,7 +1391,7 @@ export default function PlayGame() {
                         },
                       }}
                     >
-                      <AutoModeOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
+                      <AutoModeOutlined sx={{ fontSize: actionIconSize }} />
                     </IconButton>
                     </Tooltip>
                     <Tooltip title={t("playOrganizeHand")}>
@@ -1407,7 +1418,7 @@ export default function PlayGame() {
                         },
                       }}
                     >
-                      <SortOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
+                      <SortOutlined sx={{ fontSize: actionIconSize }} />
                     </IconButton>
                     </span>
                     </Tooltip>
@@ -1449,7 +1460,7 @@ export default function PlayGame() {
                         },
                       }}
                     >
-                      <SwapHorizOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
+                      <SwapHorizOutlined sx={{ fontSize: actionIconSize }} />
                     </IconButton>
                     </Tooltip>
                     <Button
@@ -1461,7 +1472,7 @@ export default function PlayGame() {
                       sx={{
                         ...pressableSx,
                         ...actionBtnSx,
-                        minWidth: { xs: 56, sm: 64 },
+                        minWidth: compact ? 41 : 64,
                         color: "#1A120C",
                         backgroundColor: "#FBF5E9",
                         boxShadow: "none",
@@ -1484,10 +1495,10 @@ export default function PlayGame() {
                   {/* Right: Notebook — Settings — Leave */}
                   <Stack
                     direction="row"
-                    spacing={0.45}
+                    spacing={{ xs: 0.25, sm: 0.45 }}
                     alignItems="center"
                     justifyContent="flex-end"
-                    sx={{ flex: "1 1 0", minWidth: 0 }}
+                    sx={{ justifySelf: "end" }}
                   >
                     <Tooltip title={t("playScorepad")}>
                     <IconButton
@@ -1506,7 +1517,7 @@ export default function PlayGame() {
                         },
                       }}
                     >
-                      <MenuBookOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
+                      <MenuBookOutlined sx={{ fontSize: actionIconSize }} />
                     </IconButton>
                     </Tooltip>
                     <Tooltip title={t("playConfigAria")}>
@@ -1526,7 +1537,7 @@ export default function PlayGame() {
                         },
                       }}
                     >
-                      <SettingsOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
+                      <SettingsOutlined sx={{ fontSize: actionIconSize }} />
                     </IconButton>
                     </Tooltip>
                     <Tooltip title={t("playLeaveAria")}>
@@ -1546,11 +1557,11 @@ export default function PlayGame() {
                         },
                       }}
                     >
-                      <LogoutOutlined sx={{ fontSize: { xs: 17, sm: 19 } }} />
+                      <LogoutOutlined sx={{ fontSize: actionIconSize }} />
                     </IconButton>
                     </Tooltip>
                   </Stack>
-                </Stack>
+                </Box>
               </Box>
             </Box>
 
@@ -1681,6 +1692,24 @@ export default function PlayGame() {
                 onToggle: () => setLogOpen((v) => !v),
               }
             : null
+        }
+        wideTable={
+          compact
+            ? null
+            : {
+                hideOtherHands,
+                onChange: (next) => {
+                  setHideOtherHands(next);
+                  try {
+                    localStorage.setItem(
+                      HIDE_OTHER_HANDS_KEY,
+                      next ? "1" : "0"
+                    );
+                  } catch {
+                    /* private mode */
+                  }
+                },
+              }
         }
       />
     </>
