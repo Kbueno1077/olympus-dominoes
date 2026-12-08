@@ -20,6 +20,18 @@ export type ChangelogRelease = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "4.12.0",
+    date: "2026-12-07",
+    schema: 25,
+    summary:
+      "A wide table can hide the other hands, and the phone buttons stay within reach.",
+    highlights: [
+      "On a wide screen, Settings can hide the other hands so the table has more room. Your hand stays.",
+      "On a phone, the table buttons are smaller. Pass and the hand tools stay in the middle. The scorepad, settings, and leave stay on the right.",
+      "The Android app you install from this site is the newer build.",
+    ],
+  },
+  {
     version: "4.11.0",
     date: "2026-11-29",
     schema: 25,
