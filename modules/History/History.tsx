@@ -680,10 +680,6 @@ export default function History() {
               display: "flex",
               flexDirection: "column",
               gap: 2,
-              flex: 1,
-              minHeight: 0,
-              overflow: { xs: "visible", md: "auto" },
-              overscrollBehavior: { md: "contain" },
               alignItems: "stretch",
             }}
           >

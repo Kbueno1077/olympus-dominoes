@@ -84,7 +84,23 @@ export default function DashboardAside({
             ) : null}
           </Box>
           {body ? (
-            <Box sx={{ px: 2, pb: 2.5 }}>
+            <Box
+              sx={
+                glazed
+                  ? { px: 2, pb: 2.5 }
+                  : {
+                      // Rail scrollport. History's body is also the drawer
+                      // contents, so it must stay content-sized.
+                      px: 2,
+                      pb: 2.5,
+                      flex: 1,
+                      minHeight: 0,
+                      overflowX: "hidden",
+                      overflowY: "auto",
+                      WebkitOverflowScrolling: "touch",
+                    }
+              }
+            >
               {glazed ? <GlassPanel>{body}</GlassPanel> : body}
             </Box>
           ) : null}

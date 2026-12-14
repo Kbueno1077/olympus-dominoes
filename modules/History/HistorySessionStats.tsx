@@ -3,6 +3,7 @@
 import {
   JOSES_ACCENT,
   FrostedAside,
+  GlassPanel,
 } from "@/modules/Analytics/dashboardChrome";
 import {
   BREAKDOWN_STAT_DEFS,
@@ -69,51 +70,39 @@ export default function HistorySessionStats({
     session.players[0] ??
     null;
 
-  const body = (
-    <Box
-      sx={{
-        px: 1.25,
-        pb: 2,
-        flex: 1,
-        minHeight: 0,
-        overflow: { xs: "visible", md: "auto" },
-        overscrollBehavior: { md: "contain" },
-      }}
-    >
-      {session.players.length === 0 ? (
-        <Typography
-          variant="body2"
-          sx={{ color: "text.secondary", px: 1, py: 2 }}
-        >
-          {t("historySessionStatsEmpty")}
-        </Typography>
-      ) : (
-        <Stack spacing={2}>
-          <Stack spacing={1.25}>
-            {session.teams.map((team) => (
-              <TeamBlock
-                key={team.teamNumber}
-                team={team}
-                selectedKey={selected?.key ?? ""}
-                onSelect={setSelectedKey}
-              />
-            ))}
-          </Stack>
-
-          {selected ? (
-            <SelectedBreakdown
-              player={selected}
-              style={
-                selected.playerId != null
-                  ? (styleByPlayerId?.get(selected.playerId) ?? null)
-                  : null
-              }
+  const panel =
+    session.players.length === 0 ? (
+      <Typography
+        variant="body2"
+        sx={{ color: "text.secondary", px: 1, py: 2 }}
+      >
+        {t("historySessionStatsEmpty")}
+      </Typography>
+    ) : (
+      <Stack spacing={2}>
+        <Stack spacing={1.25}>
+          {session.teams.map((team) => (
+            <TeamBlock
+              key={team.teamNumber}
+              team={team}
+              selectedKey={selected?.key ?? ""}
+              onSelect={setSelectedKey}
             />
-          ) : null}
+          ))}
         </Stack>
-      )}
-    </Box>
-  );
+
+        {selected ? (
+          <SelectedBreakdown
+            player={selected}
+            style={
+              selected.playerId != null
+                ? (styleByPlayerId?.get(selected.playerId) ?? null)
+                : null
+            }
+          />
+        ) : null}
+      </Stack>
+    );
 
   if (!isDesktop) {
     return (
@@ -131,7 +120,7 @@ export default function HistorySessionStats({
           subtitle={t("historySessionStatsHint")}
           anchor="right"
         >
-          {body}
+          <Box sx={{ px: 1.25, pb: 2 }}>{panel}</Box>
         </SidebarDrawer>
       </Box>
     );
@@ -139,22 +128,35 @@ export default function HistorySessionStats({
 
   return (
     <FrostedAside
-      glazed
       sx={{
         borderTop: "none",
         borderBottom: "none",
         width: { md: 320, lg: 380 },
       }}
     >
-      <Box sx={{ px: 2, pt: 3, pb: 1.5 }}>
-        <Typography variant="h5" sx={{ mb: 0.25 }}>
-          {t("historySessionStatsTitle")}
-        </Typography>
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {t("historySessionStatsHint")}
-        </Typography>
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowX: "hidden",
+          overflowY: "auto",
+          WebkitOverflowScrolling: "touch",
+        }}
+      >
+        <Box sx={{ px: 2, pb: 2.5 }}>
+          <GlassPanel>
+            <Box sx={{ px: 2, pt: 3, pb: 1.5 }}>
+              <Typography variant="h5" sx={{ mb: 0.25 }}>
+                {t("historySessionStatsTitle")}
+              </Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                {t("historySessionStatsHint")}
+              </Typography>
+            </Box>
+            <Box sx={{ px: 1.25, pb: 2 }}>{panel}</Box>
+          </GlassPanel>
+        </Box>
       </Box>
-      {body}
     </FrostedAside>
   );
 }
