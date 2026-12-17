@@ -802,6 +802,26 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
     />
   );
 
+  const leftoverCorners = game.phase !== "finished"
+    ? null
+    : (["top", "left", "right", "bottom"] as const).map((pos) => {
+        const seat = seatByPosition[pos];
+        if (!seat) return null;
+        const isWinner =
+          !!game.result &&
+          (game.result.winners.includes(seat.index) ||
+            seat.team === game.result.winnerTeam);
+        return (
+          <PlayLeftoverCorner
+            key={pos}
+            seat={seat}
+            position={pos}
+            isWinner={isWinner}
+            compact={compact}
+          />
+        );
+      });
+
   return (
     <>
       <Box
@@ -934,7 +954,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   >
                     <PlayChain
                       presentation={immersive ? {
-                        racks: hideOtherHands ? null : {
+                        racks: hideOtherHands || peekTable ? null : {
                           top: seatByPosition.top?.hand.length ?? 0,
                           left: seatByPosition.left?.hand.length ?? 0,
                           right: seatByPosition.right?.hand.length ?? 0,
@@ -1047,6 +1067,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   )}
 
                   <AnimatePresence>
+                    {game.phase === "finished" && peekTable && leftoverCorners}
                     {game.phase === "finished" && peekTable && (
                       <Button
                         size="small"
@@ -1092,31 +1113,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                           zIndex: 5,
                         }}
                       >
-                        {(
-                          [
-                            "top",
-                            "left",
-                            "right",
-                            "bottom",
-                          ] as const
-                        ).map((pos) => {
-                          const seat = seatByPosition[pos];
-                          if (!seat) return null;
-                          const isWinner =
-                            !!game.result &&
-                            (game.result.winners.includes(seat.index) ||
-                              seat.team === game.result.winnerTeam);
-                          return (
-                            <PlayLeftoverCorner
-                              key={pos}
-                              seat={seat}
-                              position={pos}
-                              isWinner={isWinner}
-                              compact={compact}
-                            />
-                          );
-                        })}
-
+                        {leftoverCorners}
                         <Box
                           sx={{
                             position: "relative",
