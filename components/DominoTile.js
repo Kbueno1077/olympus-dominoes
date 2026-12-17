@@ -8,7 +8,7 @@ import { alpha } from "@mui/material/styles";
 //   4 5 6
 //   7 8 9
 // A Cuban set is double-nine, so faces run all the way to 9.
-const PIP_LAYOUTS = {
+export const PIP_LAYOUTS = {
   0: [],
   1: [5],
   2: [1, 9],

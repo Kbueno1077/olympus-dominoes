@@ -11,6 +11,9 @@ export default function HomePage() {
       onPlayWithBots={() =>
         router.push("/play", { transitionTypes: ["nav-forward"] })
       }
+      onPlayWithBots3D={() =>
+        router.push("/play/3d", { transitionTypes: ["nav-forward"] })
+      }
       onStartScorepad={() =>
         router.push("/match", { transitionTypes: ["nav-forward"] })
       }

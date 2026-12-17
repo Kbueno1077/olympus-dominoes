@@ -20,6 +20,7 @@ import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
 import PhoneIphoneOutlined from "@mui/icons-material/PhoneIphoneOutlined";
 import QrCode2Outlined from "@mui/icons-material/QrCode2Outlined";
 import SmartToyOutlined from "@mui/icons-material/SmartToyOutlined";
+import ViewInArOutlined from "@mui/icons-material/ViewInArOutlined";
 import {
   Box,
   Button,
@@ -608,8 +609,92 @@ function AppVsWebDetails({ t }) {
   );
 }
 
+function TableBanner({ icon, title, active, activeLabel, onClick, tone = "felt", image }) {
+  const tones = {
+    felt: {
+      rest: "#1d6b56",
+      ink: "#fff6dc",
+      background: `linear-gradient(90deg, #1b6452 16%, #1b6452ee 46%, transparent 76%), url(${image}) right center / auto 100% no-repeat, linear-gradient(145deg, #348f76 0%, #1b6452 52%, #123e34 100%)`,
+      hover: `linear-gradient(90deg, #21765f 16%, #21765fee 46%, transparent 76%), url(${image}) right center / auto 100% no-repeat, linear-gradient(145deg, #3ea184 0%, #21765f 52%, #164a3e 100%)`,
+    },
+    wood: {
+      rest: "#bc9453",
+      ink: "#fff6dc",
+      background: `linear-gradient(90deg, #082a26 22%, #082a26e0 54%, transparent 84%), #103c34 url(${image}) right center / auto 100% no-repeat`,
+      hover: `linear-gradient(90deg, #0d3832 22%, #0d3832e0 54%, transparent 84%), #145046 url(${image}) right center / auto 100% no-repeat`,
+    },
+    paper: {
+      rest: "#c4b296",
+      ink: "#241d14",
+      background: `linear-gradient(90deg, #f6edd9 6%, #f6edd9f2 40%, transparent 70%), url(${image}) right 10px center / auto 92% no-repeat, linear-gradient(145deg, #fffdf8, #e7d3b4)`,
+      hover: `linear-gradient(90deg, #efe2c8 6%, #efe2c8f2 40%, transparent 70%), url(${image}) right 10px center / auto 92% no-repeat, linear-gradient(145deg, #fffdf8, #dcc49e)`,
+    },
+  };
+  const face = tones[tone] ?? tones.felt;
+
+  return (
+    <Button
+      onClick={onClick}
+      fullWidth
+      startIcon={icon}
+      sx={{
+        justifyContent: "flex-start",
+        minHeight: 84,
+        pl: 2.25,
+        pr: image ? "28%" : 2.25,
+        py: 1.5,
+        color: face.ink,
+        textAlign: "left",
+        fontSize: image ? 15 : 16,
+        fontWeight: 700,
+        lineHeight: 1.2,
+        borderRadius: 2,
+        border: "1px solid",
+        borderColor: active ? "#c49655" : face.rest,
+        boxShadow: active ? "0 0 0 3px rgba(232, 194, 122, 0.45)" : "none",
+        background: face.background,
+        "&:hover": {
+          color: face.ink,
+          borderColor: "#c49655",
+          background: face.hover,
+        },
+        "& .MuiButton-startIcon": {
+          color: active ? "#a9782d" : face.ink,
+          mr: 1.5,
+        },
+      }}
+    >
+      <Box sx={{ minWidth: 0 }}>
+        <Box
+          component="span"
+          sx={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+        >
+          {title}
+        </Box>
+        {active ? (
+          <Box
+            component="span"
+            sx={{
+              display: "block",
+              mt: 0.35,
+              color: "#e8c27a",
+              fontSize: 12,
+              fontWeight: 700,
+              letterSpacing: "0.04em",
+              textTransform: "uppercase",
+            }}
+          >
+            {activeLabel}
+          </Box>
+        ) : null}
+      </Box>
+    </Button>
+  );
+}
+
 export default function Dashboard({
   onPlayWithBots,
+  onPlayWithBots3D,
   onStartScorepad,
 }) {
   const { t } = useTranslation();
@@ -618,6 +703,7 @@ export default function Dashboard({
   // Persist only after mount so SSR HTML matches the first client paint.
   const matchInProgress = hasMounted && isGameStarted;
   const playInProgress = hasMounted && readPlaySession() != null;
+  const play3DInProgress = hasMounted && readPlaySession("3d") != null;
 
   return (
     <Container
@@ -704,118 +790,33 @@ export default function Dashboard({
                 </Stack>
 
                 <Stack spacing={1.5}>
-                  <Box
-                    sx={{
-                      p: 1.75,
-                      borderRadius: 2,
-                      border: "1px solid",
-                      borderColor: (theme) =>
-                        alpha(
-                          theme.palette[playInProgress ? "secondary" : "primary"]
-                            .main,
-                          playInProgress ? 0.35 : 0.28
-                        ),
-                      backgroundColor: (theme) =>
-                        alpha(
-                          theme.palette[playInProgress ? "secondary" : "primary"]
-                            .main,
-                          playInProgress ? 0.08 : 0.06
-                        ),
-                    }}
-                  >
-                    <Typography
-                      variant="subtitle2"
-                      sx={{ fontWeight: 700, color: "text.primary", mb: 0.35 }}
-                    >
-                      {t("playWithBots")}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        color: "text.secondary",
-                        display: "block",
-                        mb: 1.25,
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      {t(
-                        playInProgress
-                          ? "playWithBotsContinueBody"
-                          : "playWithBotsBody"
-                      )}
-                    </Typography>
-                    <Button
-                      onClick={onPlayWithBots}
-                      variant="contained"
-                      color={playInProgress ? "secondary" : "primary"}
-                      size="large"
-                      fullWidth
-                      startIcon={<SmartToyOutlined />}
-                      sx={{ fontSize: 15 }}
-                    >
-                      {t(
-                        playInProgress
-                          ? "playWithBotsContinueCta"
-                          : "playWithBotsCta"
-                      )}
-                    </Button>
-                  </Box>
-
-                  <Box
-                    sx={{
-                      p: 1.75,
-                      borderRadius: 2,
-                      border: "1px solid",
-                      borderColor: (theme) =>
-                        alpha(
-                          theme.palette[
-                            matchInProgress ? "secondary" : "grey"
-                          ][matchInProgress ? "main" : 600],
-                          matchInProgress ? 0.35 : 0.2
-                        ),
-                      backgroundColor: (theme) =>
-                        matchInProgress
-                          ? alpha(theme.palette.secondary.main, 0.08)
-                          : alpha(theme.palette.grey[500], 0.04),
-                    }}
-                  >
-                    <Typography
-                      variant="subtitle2"
-                      sx={{ fontWeight: 700, color: "text.primary", mb: 0.35 }}
-                    >
-                      {t("scoreNotepad")}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        color: "text.secondary",
-                        display: "block",
-                        mb: 1.25,
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      {t(
-                        matchInProgress
-                          ? "continueReadyBody"
-                          : "scoreNotepadBody"
-                      )}
-                    </Typography>
-                    <Button
-                      onClick={onStartScorepad}
-                      variant={matchInProgress ? "contained" : "outlined"}
-                      color={matchInProgress ? "secondary" : "primary"}
-                      size="large"
-                      fullWidth
-                      startIcon={<EditNoteOutlined />}
-                      sx={{ fontSize: 15 }}
-                    >
-                      {t(
-                        matchInProgress
-                          ? "continueScoreNotepad"
-                          : "scoreNotepadCta"
-                      )}
-                    </Button>
-                  </Box>
+                  <TableBanner
+                    icon={<SmartToyOutlined />}
+                    title={t(playInProgress ? "playWithBotsContinueCta" : "playWithBots")}
+                    active={playInProgress}
+                    activeLabel={t("playNowPlaying")}
+                    onClick={onPlayWithBots}
+                    tone="felt"
+                    image="/play-bots.webp"
+                  />
+                  <TableBanner
+                    icon={<ViewInArOutlined />}
+                    title={t(play3DInProgress ? "playWithBots3DContinue" : "playWithBots3D")}
+                    active={play3DInProgress}
+                    activeLabel={t("playNowPlaying")}
+                    onClick={onPlayWithBots3D}
+                    tone="wood"
+                    image="/table-3d.webp"
+                  />
+                  <TableBanner
+                    icon={<EditNoteOutlined />}
+                    title={t(matchInProgress ? "continueScoreNotepad" : "scoreNotepad")}
+                    active={matchInProgress}
+                    activeLabel={t("playNowPlaying")}
+                    onClick={onStartScorepad}
+                    tone="paper"
+                    image="/scorepad.webp"
+                  />
                 </Stack>
               </Stack>
             </Card>

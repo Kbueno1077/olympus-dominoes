@@ -17,6 +17,7 @@ import LockOutlined from "@mui/icons-material/LockOutlined";
 import ScienceOutlined from "@mui/icons-material/ScienceOutlined";
 import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import SmartToyOutlined from "@mui/icons-material/SmartToyOutlined";
+import ViewInArOutlined from "@mui/icons-material/ViewInArOutlined";
 import {
   Box,
   Button,
@@ -36,7 +37,7 @@ import { useMemo, useState } from "react";
  * Standard nav dropdown — closed trigger shows the current section.
  * `dense` hides the label (icon-only) so /play landscape keeps chrome tiny.
  */
-export default function NavMenu({ dense = false }) {
+export default function NavMenu({ dense = false, wood = false }) {
   const { t, language, setLanguage } = useTranslation();
   const pathname = usePathname();
   const hasMounted = useHasMounted();
@@ -58,8 +59,14 @@ export default function NavMenu({ dense = false }) {
       {
         href: "/play",
         label: t("navPlay"),
-        match: (p) => p.startsWith("/play"),
+        match: (p) => p === "/play",
         Icon: SmartToyOutlined,
+      },
+      {
+        href: "/play/3d",
+        label: t("playWithBots3D"),
+        match: (p) => p === "/play/3d",
+        Icon: ViewInArOutlined,
       },
       {
         href: "/match",
@@ -139,7 +146,7 @@ export default function NavMenu({ dense = false }) {
           />
         }
         sx={{
-          color: "text.primary",
+          color: wood ? "#fff6dc" : "text.primary",
           fontWeight: 600,
           px: dense ? 0.55 : { xs: 0.75, sm: 1.25 },
           py: dense ? 0.15 : undefined,
@@ -148,12 +155,12 @@ export default function NavMenu({ dense = false }) {
           flexShrink: 0,
           textTransform: "none",
           border: "1px solid",
-          borderColor: "rgba(61, 52, 39, 0.32)",
-          backgroundColor: "#FDFAF4",
+          borderColor: wood ? "#c49655" : "rgba(61, 52, 39, 0.32)",
+          backgroundColor: wood ? "#2a1a14" : "#FDFAF4",
           "&:hover": {
-            backgroundColor: "#E5D5BA",
-            color: "#241D14",
-            borderColor: "rgba(61, 52, 39, 0.32)",
+            backgroundColor: wood ? "#3b241c" : "#E5D5BA",
+            color: wood ? "#fff6dc" : "#241D14",
+            borderColor: wood ? "#e8c27a" : "rgba(61, 52, 39, 0.32)",
           },
           "& .MuiButton-startIcon": {
             mr: dense ? 0 : 0.75,
@@ -214,7 +221,12 @@ export default function NavMenu({ dense = false }) {
               minWidth: 200,
               borderRadius: 1.5,
               border: "1px solid",
-              borderColor: "divider",
+              borderColor: wood ? "#966534" : "divider",
+              color: wood ? "#fff6dc" : "text.primary",
+              bgcolor: wood ? "#241611" : "background.paper",
+              backgroundImage: wood
+                ? "linear-gradient(180deg, #3b241c 0%, #271812 46%, #1c110e 100%)"
+                : "none",
               boxShadow: (theme) => theme.customShadows.z8,
             },
           },
@@ -236,24 +248,25 @@ export default function NavMenu({ dense = false }) {
                 gap: 0.5,
                 borderLeft: "3px solid",
                 borderColor: active
-                  ? "primary.main"
+                  ? (wood ? "#e8c27a" : "primary.main")
                   : item.inProgress
                     ? (theme) => alpha(theme.palette.secondary.main, 0.55)
                     : "transparent",
                 backgroundColor: active
-                  ? (theme) => alpha(theme.palette.primary.main, 0.07)
+                  ? (wood ? "#5c3b24" : (theme) => alpha(theme.palette.primary.main, 0.07))
                   : "transparent",
-                color: active ? "primary.dark" : "text.primary",
+                color: wood ? "#fff6dc" : active ? "primary.dark" : "text.primary",
                 "&:hover": {
-                  backgroundColor: (theme) =>
-                    alpha(theme.palette.primary.main, 0.06),
+                  backgroundColor: wood
+                    ? "#3b241c"
+                    : (theme) => alpha(theme.palette.primary.main, 0.06),
                 },
               }}
             >
               <ListItemIcon
                 sx={{
                   minWidth: 34,
-                  color: active ? "primary.main" : "text.secondary",
+                  color: wood ? "#e8c27a" : active ? "primary.main" : "text.secondary",
                 }}
               >
                 <Icon sx={{ fontSize: 20 }} />
@@ -266,10 +279,11 @@ export default function NavMenu({ dense = false }) {
                 primaryTypographyProps={{
                   fontWeight: active ? 700 : 500,
                   fontSize: 14,
+                  ...(wood && { color: "#fff6dc" }),
                 }}
                 secondaryTypographyProps={{
                   fontSize: 11,
-                  color: "text.secondary",
+                  color: wood ? "#efe1bf" : "text.secondary",
                 }}
               />
               {item.gated ? (
@@ -288,7 +302,7 @@ export default function NavMenu({ dense = false }) {
             fontSize: 11,
             letterSpacing: "0.06em",
             textTransform: "uppercase",
-            color: "text.secondary",
+            color: wood ? "#e8c27a" : "text.secondary",
           }}
         >
           {t("language")}
@@ -304,6 +318,10 @@ export default function NavMenu({ dense = false }) {
                 py: 1.1,
                 px: 1.75,
                 gap: 0.5,
+                ...(wood && {
+                  color: "#fff6dc",
+                  "&.Mui-selected": { backgroundColor: "#5c3b24" },
+                }),
               }}
             >
               <ListItemIcon sx={{ minWidth: 34, fontSize: 18 }}>
@@ -317,10 +335,11 @@ export default function NavMenu({ dense = false }) {
                 primaryTypographyProps={{
                   fontWeight: selected ? 700 : 500,
                   fontSize: 14,
+                  ...(wood && { color: "#fff6dc" }),
                 }}
                 secondaryTypographyProps={{
                   fontSize: 11,
-                  color: "text.secondary",
+                  color: wood ? "#efe1bf" : "text.secondary",
                 }}
               />
             </MenuItem>

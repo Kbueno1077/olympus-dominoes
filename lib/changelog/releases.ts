@@ -20,6 +20,21 @@ export type ChangelogRelease = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "4.13.0",
+    date: "2026-12-17",
+    schema: 25,
+    summary:
+      "Play with Bots 3D, pictures on the home buttons, and a red name when someone passes.",
+    highlights: [
+      "Play with Bots 3D: a walnut table with ivory tiles. Switch between a seated view and an overhead view, and drag the corners to tilt the table.",
+      "Sounds on the 3D table can be turned off in settings. Playing your last tile to win slams it down.",
+      "A cover stays up while the 3D table starts, so the flat board does not flash. If 3D cannot start, the same game continues flat.",
+      "The 3D setup, menus, and dialogs use the darker wood. Your 3D match is saved apart from the classic table.",
+      "Home shows a picture on Play with Bots, Play with Bots 3D, and the score notepad. An open match says Now playing.",
+      "When someone passes, their name grows and turns red on both bot tables, the same way it grows when it becomes their turn.",
+    ],
+  },
+  {
     version: "4.12.0",
     date: "2026-12-07",
     schema: 25,

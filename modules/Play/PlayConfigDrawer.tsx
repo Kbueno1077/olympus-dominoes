@@ -12,6 +12,7 @@ import {
   paceSpeedLabelKey,
 } from "@/modules/Play/paceLevels";
 import { pressableRowSx, pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
+import { woodMute, woodPaperSx, woodSectionSx } from "@/modules/Play/woodChrome";
 import CheckOutlined from "@mui/icons-material/CheckOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -19,6 +20,8 @@ import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
 import SmartToyOutlined from "@mui/icons-material/SmartToyOutlined";
 import SpeedOutlined from "@mui/icons-material/SpeedOutlined";
 import TranslateOutlined from "@mui/icons-material/TranslateOutlined";
+import VolumeOffOutlined from "@mui/icons-material/VolumeOffOutlined";
+import VolumeUpOutlined from "@mui/icons-material/VolumeUpOutlined";
 import {
   Accordion,
   AccordionDetails,
@@ -81,6 +84,9 @@ type Props = {
   debugLog?: PlayDebugLogControls | null;
   /** Present only while the wide table is on screen. */
   wideTable?: PlayWideTableControls | null;
+  sound?: { enabled: boolean; onChange: (enabled: boolean) => void };
+  /** Dark walnut chrome for Play with Bots 3D. */
+  wood?: boolean;
 };
 
 type ConfigSection = "pace" | "difficulty" | "debug" | "language";
@@ -89,16 +95,18 @@ function SectionHeading({
   icon,
   title,
   caption,
+  wood = false,
 }: {
   icon: ReactNode;
   title: string;
   caption?: string;
+  wood?: boolean;
 }) {
   return (
     <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
       <Box
         sx={{
-          color: "primary.main",
+          color: wood ? "#e8c27a" : "primary.main",
           display: "flex",
           flexShrink: 0,
           "& .MuiSvgIcon-root": { fontSize: 20 },
@@ -111,7 +119,7 @@ function SectionHeading({
           {title}
         </Typography>
         {caption ? (
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+          <Typography variant="caption" sx={{ color: wood ? woodMute : "text.secondary" }}>
             {caption}
           </Typography>
         ) : null}
@@ -157,6 +165,8 @@ export default function PlayConfigDrawer({
   botBrain = null,
   debugLog = null,
   wideTable = null,
+  sound,
+  wood = false,
 }: Props) {
   const { t, language, setLanguage } = useTranslation() as {
     t: (key: string, values?: Record<string, string | number>) => string;
@@ -202,6 +212,13 @@ export default function PlayConfigDrawer({
 
   const languageName =
     LANGUAGES.find((entry) => entry.code === language)?.name ?? language;
+  const panelSx = wood
+    ? {
+        ...accordionSx.before,
+        ...woodSectionSx,
+        "& .MuiAccordionSummary-expandIconWrapper": { color: "#e8c27a" },
+      }
+    : accordionSx.before;
 
   return (
     <Drawer
@@ -218,7 +235,7 @@ export default function PlayConfigDrawer({
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          backgroundColor: "background.paper",
+          ...(wood ? woodPaperSx : { backgroundColor: "background.paper" }),
         },
       }}
     >
@@ -233,7 +250,7 @@ export default function PlayConfigDrawer({
           pt: { xs: 1.5, sm: 2.5 },
           pb: 1.25,
           borderBottom: "1px solid",
-          borderColor: "divider",
+          borderColor: wood ? "#966534" : "divider",
         }}
       >
         <Box sx={{ minWidth: 0 }}>
@@ -243,7 +260,7 @@ export default function PlayConfigDrawer({
           >
             {t("playConfigTitle")}
           </Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          <Typography variant="body2" sx={{ color: wood ? woodMute : "text.secondary" }}>
             {t("playConfigSubtitle")}
           </Typography>
         </Box>
@@ -252,7 +269,7 @@ export default function PlayConfigDrawer({
             onPointerDown={tapFeedback}
             onClick={onClose}
             aria-label={t("playCloseConfig")}
-            sx={{ ...pressableSx, flexShrink: 0 }}
+            sx={{ ...pressableSx, flexShrink: 0, ...(wood && { color: "#fff6dc" }) }}
           >
             <CloseIcon />
           </IconButton>
@@ -276,6 +293,26 @@ export default function PlayConfigDrawer({
           gap: 1.25,
         }}
       >
+        {sound && (
+          <Stack
+            component="label"
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            sx={{ ...panelSx, flexShrink: 0, px: 1.5, py: 0.75, cursor: "pointer" }}
+          >
+            <SectionHeading
+              wood={wood}
+              icon={sound.enabled ? <VolumeUpOutlined /> : <VolumeOffOutlined />}
+              title={t("playTableSound")}
+            />
+            <Switch
+              checked={sound.enabled}
+              onChange={(_event, checked) => sound.onChange(checked)}
+              inputProps={{ "aria-label": t("playTableSound") }}
+            />
+          </Stack>
+        )}
         {wideTable ? (
           <Stack
             direction="row"
@@ -286,16 +323,17 @@ export default function PlayConfigDrawer({
               px: 1.5,
               py: 1.1,
               border: "1px solid",
-              borderColor: "divider",
+              borderColor: wood ? "#8a6238" : "divider",
               borderRadius: "12px",
-              bgcolor: "background.paper",
+              bgcolor: wood ? "#2a1a14" : "background.paper",
+              color: wood ? "#fff6dc" : undefined,
             }}
           >
             <Box sx={{ minWidth: 0 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                 {t("playHideOtherHands")}
               </Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              <Typography variant="caption" sx={{ color: wood ? woodMute : "text.secondary" }}>
                 {t("playHideOtherHandsHint")}
               </Typography>
             </Box>
@@ -313,13 +351,14 @@ export default function PlayConfigDrawer({
             disableGutters
             expanded={expanded === "pace"}
             onChange={handleSection("pace")}
-            sx={accordionSx.before}
+            sx={panelSx}
           >
             <AccordionSummary
               expandIcon={<ExpandMoreIcon />}
               sx={accordionSx.summary}
             >
               <SectionHeading
+                wood={wood}
                 icon={<SpeedOutlined />}
                 title={t("playConfigPace")}
                 caption={`${t("playBotSpeed")} · ${t(paceSpeedLabelKey(botLevelFromMs(pace.botDelayMs)))} · ${t("playAnimSpeed")} · ${t(paceSpeedLabelKey(animLevelFromMs(pace.animMs)))}`}
@@ -327,6 +366,7 @@ export default function PlayConfigDrawer({
             </AccordionSummary>
             <AccordionDetails sx={accordionSx.details}>
               <PlayPaceSliders
+                wood={wood}
                 botDelayMs={pace.botDelayMs}
                 onBotDelay={pace.onBotDelay}
                 animMs={pace.animMs}
@@ -341,13 +381,14 @@ export default function PlayConfigDrawer({
             disableGutters
             expanded={expanded === "difficulty"}
             onChange={handleSection("difficulty")}
-            sx={accordionSx.before}
+            sx={panelSx}
           >
             <AccordionSummary
               expandIcon={<ExpandMoreIcon />}
               sx={accordionSx.summary}
             >
               <SectionHeading
+                wood={wood}
                 icon={<SmartToyOutlined />}
                 title={t("playConfigBotBrain")}
                 caption={selectedDifficulty?.label ?? t("playBotBrainPimc")}
@@ -387,10 +428,10 @@ export default function PlayConfigDrawer({
                         borderRadius: 2,
                         border: "1px solid",
                         borderColor: selected
-                          ? "primary.main"
-                          : (theme) => alpha(theme.palette.grey[600], 0.2),
+                          ? (wood ? "#e8c27a" : "primary.main")
+                          : (theme) => alpha(theme.palette.grey[600], wood ? 0.45 : 0.2),
                         backgroundColor: selected
-                          ? (theme) => alpha(theme.palette.primary.main, 0.08)
+                          ? (wood ? "#5c3b24" : (theme) => alpha(theme.palette.primary.main, 0.08))
                           : "transparent",
                         "&:disabled": { cursor: "default" },
                       }}
@@ -405,7 +446,7 @@ export default function PlayConfigDrawer({
                           variant="body2"
                           sx={{
                             fontWeight: selected ? 700 : 600,
-                            color: "text.primary",
+                            color: wood ? "#fff6dc" : "text.primary",
                           }}
                         >
                           {option.label}
@@ -414,7 +455,7 @@ export default function PlayConfigDrawer({
                           <CheckOutlined
                             sx={{
                               fontSize: 20,
-                              color: "primary.main",
+                              color: wood ? "#e8c27a" : "primary.main",
                               flexShrink: 0,
                             }}
                           />
@@ -428,7 +469,7 @@ export default function PlayConfigDrawer({
               {botBrain.locked ? (
                 <Typography
                   variant="body2"
-                  sx={{ color: "text.secondary", mt: 1.25 }}
+                  sx={{ color: wood ? woodMute : "text.secondary", mt: 1.25 }}
                 >
                   {t("playBotBrainLocked")}
                 </Typography>
@@ -442,13 +483,14 @@ export default function PlayConfigDrawer({
             disableGutters
             expanded={expanded === "debug"}
             onChange={handleSection("debug")}
-            sx={accordionSx.before}
+            sx={panelSx}
           >
             <AccordionSummary
               expandIcon={<ExpandMoreIcon />}
               sx={accordionSx.summary}
             >
               <SectionHeading
+                wood={wood}
                 icon={<ReceiptLongOutlined />}
                 title={t("playConfigDebug")}
               />
@@ -467,13 +509,14 @@ export default function PlayConfigDrawer({
           disableGutters
           expanded={expanded === "language"}
           onChange={handleSection("language")}
-          sx={accordionSx.before}
+          sx={panelSx}
         >
           <AccordionSummary
             expandIcon={<ExpandMoreIcon />}
             sx={accordionSx.summary}
           >
             <SectionHeading
+              wood={wood}
               icon={<TranslateOutlined />}
               title={t("language")}
               caption={languageName}
@@ -489,7 +532,15 @@ export default function PlayConfigDrawer({
                     selected={selected}
                     onPointerDown={tapFeedback}
                     onClick={() => setLanguage(entry.code)}
-                    sx={{ ...pressableRowSx, borderRadius: 1, py: 1 }}
+                    sx={{
+                      ...pressableRowSx,
+                      borderRadius: 1,
+                      py: 1,
+                      ...(wood && {
+                        color: "#fff6dc",
+                        "&.Mui-selected": { backgroundColor: "#5c3b24" },
+                      }),
+                    }}
                   >
                     <ListItemIcon sx={{ minWidth: 36, fontSize: 18 }}>
                       <Box component="span" aria-hidden>
@@ -502,8 +553,12 @@ export default function PlayConfigDrawer({
                       primaryTypographyProps={{
                         fontWeight: selected ? 700 : 500,
                         fontSize: 14,
+                        ...(wood && { color: "#fff6dc" }),
                       }}
-                      secondaryTypographyProps={{ fontSize: 11 }}
+                      secondaryTypographyProps={{
+                        fontSize: 11,
+                        ...(wood && { color: woodMute }),
+                      }}
                     />
                   </ListItemButton>
                 );

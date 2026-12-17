@@ -6,6 +6,7 @@ import type { DominoSetId, DrawRuleId, PlayModeId } from "@/lib/play/types";
 import { useTranslation } from "@/i18n/useTranslation";
 import PlayPaceSliders from "@/modules/Play/PlayPaceSliders";
 import { pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
+import { woodContainedSx, woodMute, woodPaperSx, woodToggleRootSx } from "@/modules/Play/woodChrome";
 import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import FlagOutlined from "@mui/icons-material/FlagOutlined";
@@ -34,6 +35,7 @@ import type { Theme } from "@mui/material/styles";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 type Props = {
+  immersive?: boolean;
   modeId: PlayModeId;
   setId: DominoSetId;
   maxPoints: number;
@@ -150,7 +152,7 @@ const choiceButtonSx = {
 } as const;
 
 /** Separate tiles, not a joined segmented control, so each one is a full tap. */
-function choiceGroupSx(columns: { xs: string; sm?: string }) {
+function choiceGroupSx(columns: { xs: string; sm?: string }, wood = false) {
   return {
     display: "grid",
     width: "100%",
@@ -166,20 +168,20 @@ function choiceGroupSx(columns: { xs: string; sm?: string }) {
         borderLeftColor: "divider",
       },
     },
-    "& .MuiToggleButton-root": choiceButtonSx,
+    "& .MuiToggleButton-root": wood
+      ? { ...choiceButtonSx, ...woodToggleRootSx }
+      : choiceButtonSx,
   };
 }
 
-const pairGroupSx = choiceGroupSx({ xs: "1fr 1fr" });
-const formatGroupSx = choiceGroupSx({
-  xs: "repeat(3, minmax(0, 1fr))",
-});
-const drawGroupSx = choiceGroupSx({
-  xs: "1fr 1fr",
-  sm: "repeat(4, minmax(0, 1fr))",
-});
+const pairGroupSx = (wood: boolean) => choiceGroupSx({ xs: "1fr 1fr" }, wood);
+const formatGroupSx = (wood: boolean) =>
+  choiceGroupSx({ xs: "repeat(3, minmax(0, 1fr))" }, wood);
+const drawGroupSx = (wood: boolean) =>
+  choiceGroupSx({ xs: "1fr 1fr", sm: "repeat(4, minmax(0, 1fr))" }, wood);
 
-const presetGroupSx = {
+function presetGroupSx(wood: boolean) {
+  return {
   display: "flex",
   flexWrap: "nowrap",
   gap: 1,
@@ -193,25 +195,29 @@ const presetGroupSx = {
   },
   "& .MuiToggleButton-root": {
     ...choiceButtonSx,
+    ...(wood ? woodToggleRootSx : null),
     flex: "1 1 0",
     width: "auto",
     fontSize: 16,
   },
-};
+  };
+}
 
 function SetupSection({
   label,
   children,
+  wood = false,
 }: {
   label: string;
   children: ReactNode;
+  wood?: boolean;
 }) {
   return (
     <Box sx={{ minWidth: 0 }}>
       <Typography
         variant="overline"
         component="p"
-        sx={{ color: "text.secondary", lineHeight: 1.2, mb: 1 }}
+        sx={{ color: wood ? "#e8c27a" : "text.secondary", lineHeight: 1.2, mb: 1 }}
       >
         {label}
       </Typography>
@@ -361,6 +367,7 @@ function setRuleKeys(setId: DominoSetId): string[] {
 }
 
 export default function PlaySetup({
+  immersive = false,
   modeId,
   setId,
   maxPoints,
@@ -429,22 +436,39 @@ export default function PlaySetup({
         width: "100%",
         maxWidth: { xs: "100%", sm: 720, md: 960, lg: 1040 },
         mx: "auto",
+        ...(immersive && woodPaperSx),
       }}
     >
       <Stack spacing={{ xs: 2.5, md: 3 }}>
-        <Box>
-          <Typography variant="h3" sx={{ color: "text.primary" }}>
-            {t("playSetupTitle")}
+        <Box
+          sx={immersive ? {
+            p: { xs: 2, sm: 3 },
+            pr: { xs: "32%", sm: "34%" },
+            borderRadius: 2,
+            background: {
+              xs: "linear-gradient(90deg, #082a26 40%, #082a26eb 66%, transparent 90%), #103c34 url(/table-3d.webp) right center / auto 100% no-repeat",
+              sm: "linear-gradient(90deg, #082a26 25%, #082a26e0 56%, transparent 90%), #103c34 url(/table-3d.webp) right center / auto 100% no-repeat",
+            },
+          } : undefined}
+        >
+          <Typography
+            variant="h3"
+            sx={{
+              color: immersive ? "#fff6dc" : "text.primary",
+              ...(immersive && { "@media (max-width:599px)": { fontSize: 21 } }),
+            }}
+          >
+            {t(immersive ? "playWithBots3D" : "playSetupTitle")}
           </Typography>
           <Typography
             variant="body2"
             sx={{
-              color: "text.secondary",
+              color: immersive ? "#efe1bf" : "text.secondary",
               mt: 0.75,
               maxWidth: { xs: 42 * 8, md: 56 * 8 },
             }}
           >
-            {t("playSetupBody")}
+            {t(immersive ? "playWithBots3DBody" : "playSetupBody")}
           </Typography>
         </Box>
 
@@ -456,13 +480,13 @@ export default function PlaySetup({
             alignItems: "start",
           }}
         >
-          <SetupSection label={t("mode")}>
+          <SetupSection wood={immersive} label={t("mode")}>
             <ToggleButtonGroup
               exclusive
               fullWidth
               value={setId}
               onChange={(_e, next) => next && onSet(next)}
-              sx={pairGroupSx}
+              sx={pairGroupSx(immersive)}
             >
               <ToggleButton
                 value="double_nine"
@@ -509,7 +533,7 @@ export default function PlaySetup({
               }}
             >
               <AccordionSummary
-                expandIcon={<ExpandMoreIcon sx={{ fontSize: 18 }} />}
+                expandIcon={<ExpandMoreIcon sx={{ fontSize: 18, color: immersive ? "#e8c27a" : undefined }} />}
                 sx={{
                   minHeight: 36,
                   px: 0.25,
@@ -520,7 +544,7 @@ export default function PlaySetup({
                   },
                 }}
               >
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                <Typography variant="caption" sx={{ color: immersive ? woodMute : "text.secondary" }}>
                   {t("playRulesTitle")} · {rulesSummary}
                 </Typography>
               </AccordionSummary>
@@ -545,7 +569,7 @@ export default function PlaySetup({
                       />
                       <Typography
                         variant="caption"
-                        sx={{ color: "text.secondary", lineHeight: 1.45 }}
+                        sx={{ color: immersive ? woodMute : "text.secondary", lineHeight: 1.45 }}
                       >
                         {t(key)}
                       </Typography>
@@ -556,13 +580,13 @@ export default function PlaySetup({
             </Accordion>
           </SetupSection>
 
-          <SetupSection label={t("format")}>
+          <SetupSection wood={immersive} label={t("format")}>
             <ToggleButtonGroup
               exclusive
               fullWidth
               value={modeId}
               onChange={(_e, next) => next && onMode(next)}
-              sx={formatGroupSx}
+              sx={formatGroupSx(immersive)}
             >
               {MODE_IDS.map((id) => (
                 <ToggleButton
@@ -576,7 +600,7 @@ export default function PlaySetup({
             </ToggleButtonGroup>
           </SetupSection>
 
-          <SetupSection label={t("playFirstToLabel")}>
+          <SetupSection wood={immersive} label={t("playFirstToLabel")}>
             <Stack
               direction="row"
               spacing={1}
@@ -592,7 +616,7 @@ export default function PlaySetup({
                   if (next !== null) onMaxPoints(next);
                 }}
                 aria-label={t("playFirstToLabel")}
-                sx={{ ...presetGroupSx, flex: 3, minWidth: 0 }}
+                sx={{ ...presetGroupSx(immersive), flex: 3, minWidth: 0 }}
               >
                 {TARGETS.map((preset) => (
                   <ToggleButton key={preset} value={preset}>
@@ -625,16 +649,21 @@ export default function PlaySetup({
                     minHeight: 76,
                     height: "100%",
                     borderRadius: "14px",
+                    color: immersive ? "#fff6dc" : undefined,
                     backgroundColor: (theme: Theme) =>
-                      isPresetTarget
-                        ? theme.palette.background.paper
-                        : alpha(theme.palette.primary.main, 0.08),
+                      immersive
+                        ? "#241611"
+                        : isPresetTarget
+                          ? theme.palette.background.paper
+                          : alpha(theme.palette.primary.main, 0.08),
                   },
                   "& .MuiOutlinedInput-notchedOutline": {
                     borderColor: (theme: Theme) =>
-                      isPresetTarget
-                        ? theme.palette.divider
-                        : theme.palette.primary.main,
+                      immersive
+                        ? (isPresetTarget ? "#8a6238" : "#e8c27a")
+                        : isPresetTarget
+                          ? theme.palette.divider
+                          : theme.palette.primary.main,
                   },
                   "& .MuiOutlinedInput-input": {
                     fontWeight: 700,
@@ -645,13 +674,13 @@ export default function PlaySetup({
             </Stack>
           </SetupSection>
 
-          <SetupSection label={t("playConfigBotBrain")}>
+          <SetupSection wood={immersive} label={t("playConfigBotBrain")}>
             <ToggleButtonGroup
               exclusive
               fullWidth
               value={botBrain}
               onChange={(_e, next) => next && onBotBrain(next)}
-              sx={pairGroupSx}
+              sx={pairGroupSx(immersive)}
             >
               {difficultyOptions.map((option) => (
                 <ToggleButton key={option.id} value={option.id}>
@@ -666,13 +695,13 @@ export default function PlaySetup({
           </SetupSection>
         </Box>
 
-        <SetupSection label={t("playDrawRule")}>
+        <SetupSection wood={immersive} label={t("playDrawRule")}>
           <ToggleButtonGroup
             exclusive
             fullWidth
             value={drawRule}
             onChange={(_e, next) => next && onDrawRule(next)}
-            sx={drawGroupSx}
+            sx={drawGroupSx(immersive)}
           >
             {DRAW_RULE_IDS.map((id) => {
               const { titleKey } = drawRuleCopy(id);
@@ -685,14 +714,15 @@ export default function PlaySetup({
           </ToggleButtonGroup>
           <Typography
             variant="body2"
-            sx={{ color: "text.secondary", display: "block", mt: 1.25 }}
+            sx={{ color: immersive ? woodMute : "text.secondary", display: "block", mt: 1.25 }}
           >
             {t(selectedDraw.bodyKey)}
           </Typography>
         </SetupSection>
 
-        <SetupSection label={t("playConfigPace")}>
+        <SetupSection wood={immersive} label={t("playConfigPace")}>
           <PlayPaceSliders
+            wood={immersive}
             botDelayMs={botDelayMs}
             onBotDelay={onBotDelay}
             animMs={animMs}
@@ -710,6 +740,7 @@ export default function PlaySetup({
             ...pressableSx,
             minHeight: 52,
             fontWeight: 700,
+            ...(immersive && woodContainedSx),
           }}
         >
           {t("playDealMatch")}

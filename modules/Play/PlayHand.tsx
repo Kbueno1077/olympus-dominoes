@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 export const DRAG_TILE_MIME = "application/x-olympus-tile";
 
 type Props = {
+  immersive?: boolean;
   hand: Tile[];
   legal: LegalMove[];
   selectedId: string | null;
@@ -135,6 +136,7 @@ function reorderIndexAtX(
  * Rearrange: drag to reorder.
  */
 export default function PlayHand({
+  immersive = false,
   hand,
   legal,
   selectedId,
@@ -186,10 +188,13 @@ export default function PlayHand({
     return () => ro.disconnect();
   }, []);
 
-  const face = rackFaceSize(hand.length, rackWidth, density);
   const tight = density !== "desktop";
   const landscape = density === "landscape";
-  const tileGap = landscape ? 2 : tight ? 3 : 2;
+  const tileGap = landscape ? 2 : tight ? 3 : immersive ? 6 : 2;
+  const preferredFace = rackFaceSize(hand.length, rackWidth, density);
+  const face = immersive && tight
+    ? Math.min(preferredFace, Math.max(18, Math.floor((rackWidth - 10) / Math.max(1, hand.length)) - tileGap))
+    : preferredFace;
   const lift = density === "landscape" ? 3 : density === "portrait" ? 5 : 8;
   const desktopSlots = Math.max(handSlots, hand.length, 1);
   const desktopRowWidth =
@@ -247,6 +252,10 @@ export default function PlayHand({
         px: landscape ? 0.35 : tight ? 0.45 : { xs: 0.6, sm: 1 },
         pt: landscape ? 0.3 : tight ? 0.45 : { xs: 0.75, sm: 0.9 },
         pb: landscape ? 0.2 : tight ? 0.3 : { xs: 0.55, sm: 0.7 },
+        ...(immersive && {
+          background: "linear-gradient(#825037, #47271b 35%, #2d170f 88%, #754329)",
+          border: "1px solid #a57b40",
+        }),
       }}
     >
       <Box
@@ -262,7 +271,7 @@ export default function PlayHand({
           ...(density === "desktop" ? { width: desktopRowWidth } : null),
           display: "flex",
           alignItems: "flex-end",
-          justifyContent: "center",
+          justifyContent: immersive ? "safe center" : "center",
           overflowX: "auto",
           overflowY: "visible",
           WebkitOverflowScrolling: "touch",
@@ -356,6 +365,8 @@ export default function PlayHand({
                       onSelect(tile.id);
                     }}
                     onPointerDown={(event) => {
+                      // A successful drop unmounts its button before the click can fire.
+                      suppressClickRef.current = false;
                       if (rearrange) {
                         if (!onReorder || hand.length < 2) return;
                         event.currentTarget.setPointerCapture(event.pointerId);
@@ -462,7 +473,7 @@ export default function PlayHand({
                           ? `drop-shadow(0 2px 3px ${alpha("#000", 0.35)})`
                           : "none",
                       outline: selected
-                        ? `2px solid ${alpha("#B4542F", 0.9)}`
+                        ? `2px solid ${immersive ? "#ffd479" : alpha("#B4542F", 0.9)}`
                         : rearrange
                           ? `1.5px solid ${alpha("#E8A04A", 0.55)}`
                           : "1.5px solid transparent",
@@ -484,6 +495,16 @@ export default function PlayHand({
                       bottom={faces.bottom}
                       size={face}
                       highContrast
+                      sx={immersive ? {
+                        position: "relative",
+                        background: "linear-gradient(125deg, #fffcf4 25%, #f3e5cb)",
+                        boxShadow: "inset 1px 2px 2px #fff, inset -1px -2px 2px #d5bc98, 0 3px #aa8b65, 0 6px 5px #170d08",
+                        "&::after": {
+                          content: '""', position: "absolute", left: "50%", top: "50%",
+                          transform: "translate(-50%,-50%)", width: "17%", aspectRatio: 1,
+                          borderRadius: "50%", background: "radial-gradient(circle at 35% 28%, #fff3bd, #c48b32 54%, #573115 75%)",
+                        },
+                      } : {}}
                     />
                   </Box>
                 </motion.div>

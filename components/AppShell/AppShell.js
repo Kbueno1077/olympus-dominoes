@@ -14,6 +14,7 @@ const FULL_BLEED_PATHS = new Set([
   "/leaderboard",
   "/tools",
   "/play",
+  "/play/3d",
   "/f-lab",
 ]);
 
@@ -38,8 +39,9 @@ export default function AppShell({ children }) {
     FULL_BLEED_PATHS.has(pathname) ||
     pathname.startsWith("/history/") ||
     pathname.startsWith("/watch/");
-  const playPath = pathname === "/play";
+  const playPath = pathname === "/play" || pathname === "/play/3d";
   const playInMatch = playPath && playTableActive;
+  const woodSetup = pathname === "/play/3d" && !playInMatch;
 
   useEffect(() => {
     if (!playInMatch) return;
@@ -86,6 +88,12 @@ export default function AppShell({ children }) {
               : "auto",
           WebkitOverflowScrolling: "touch",
           overscrollBehaviorY: "contain",
+          ...(woodSetup && {
+            backgroundColor: "#1c110e",
+            backgroundImage:
+              "radial-gradient(circle at 1px 1px, rgb(232 194 122 / 0.16) 1px, transparent 0)",
+            backgroundSize: "22px 22px",
+          }),
         }}
       >
         {children}

@@ -4,6 +4,7 @@ import type { MatchSnapshot } from "@/lib/play/types";
 import { useTranslation } from "@/i18n/useTranslation";
 import PlayScorepad from "@/modules/Play/PlayScorepad";
 import { pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
+import { woodMute, woodPaperSx } from "@/modules/Play/woodChrome";
 import CloseIcon from "@mui/icons-material/Close";
 import {
   Box,
@@ -18,6 +19,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   match: MatchSnapshot;
+  wood?: boolean;
 };
 
 /**
@@ -28,6 +30,7 @@ export default function PlayNotesDrawer({
   open,
   onClose,
   match,
+  wood = false,
 }: Props) {
   const { t } = useTranslation();
 
@@ -48,7 +51,7 @@ export default function PlayNotesDrawer({
             display: "flex",
             flexDirection: "column",
             overflow: "hidden",
-            backgroundColor: "background.paper",
+            ...(wood ? woodPaperSx : { backgroundColor: "background.paper" }),
           },
         }}
       >
@@ -63,7 +66,7 @@ export default function PlayNotesDrawer({
             pt: { xs: 1.5, sm: 2.5 },
             pb: 1.25,
             borderBottom: "1px solid",
-            borderColor: "divider",
+            borderColor: wood ? "#966534" : "divider",
           }}
         >
           <Box sx={{ minWidth: 0 }}>
@@ -73,7 +76,7 @@ export default function PlayNotesDrawer({
             >
               {t("playNotesTitle")}
             </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            <Typography variant="body2" sx={{ color: wood ? woodMute : "text.secondary" }}>
               {t("gameNumber", { n: match.gameIndex })} ·{" "}
               {t("firstToPoints", { n: match.maxPoints })}
             </Typography>
@@ -83,7 +86,7 @@ export default function PlayNotesDrawer({
               onPointerDown={tapFeedback}
               onClick={onClose}
               aria-label={t("playCloseScorepad")}
-              sx={{ ...pressableSx, flexShrink: 0 }}
+              sx={{ ...pressableSx, flexShrink: 0, ...(wood && { color: "#fff6dc" }) }}
             >
               <CloseIcon />
             </IconButton>
