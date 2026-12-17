@@ -528,22 +528,45 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   };
 
   /** One tap rotates the bone. A second tap plays it when the side is clear. */
+  const DOUBLE_TAP_MS = 240;
   const lastSelectRef = useRef<{ id: string; at: number } | null>(null);
+  const flipTimerRef = useRef<{ id: string; timer: number } | null>(null);
   const handleSelectTile = (tileId: string) => {
     const now = Date.now();
     const prev = lastSelectRef.current;
-    const doubleTap = prev?.id === tileId && now - prev.at < 420;
+    const doubleTap = prev?.id === tileId && now - prev.at < DOUBLE_TAP_MS;
     lastSelectRef.current = { id: tileId, at: now };
+
+    const pendingFlip = flipTimerRef.current;
+    if (pendingFlip?.id === tileId) {
+      window.clearTimeout(pendingFlip.timer);
+      flipTimerRef.current = null;
+    }
+
     if (!doubleTap) {
+      flipTimerRef.current = {
+        id: tileId,
+        timer: window.setTimeout(() => {
+          if (flipTimerRef.current?.id === tileId) flipTimerRef.current = null;
+          handleFlipHandTile(tileId);
+        }, DOUBLE_TAP_MS),
+      };
+      return;
+    }
+
+    if (!humanTurn || !game) {
       handleFlipHandTile(tileId);
       return;
     }
-    if (!humanTurn || !game) return;
     const moves = legal.filter((m) => m.tileId === tileId);
-    if (moves.length === 0) return;
+    if (moves.length === 0) {
+      handleFlipHandTile(tileId);
+      return;
+    }
     const ends = openEnds(game.chain);
     const side = autoPlaySide(moves, ends);
     if (side) commitMove(side, tileId);
+    else handleFlipHandTile(tileId);
   };
 
   /** Hold-drag arm: select only — drop / L·R chooses the side. */

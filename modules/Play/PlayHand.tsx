@@ -4,10 +4,10 @@ import DominoTile from "@/components/DominoTile";
 import type { ChainSide, LegalMove, Tile } from "@/lib/play/types";
 import { rackDisplayFaces } from "@/lib/play/tiles";
 import { useTranslation } from "@/i18n/useTranslation";
-import { Box, Stack, Typography, useMediaQuery } from "@mui/material";
+import { Box, Typography, useMediaQuery } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export const DRAG_TILE_MIME = "application/x-olympus-tile";
 
@@ -38,6 +38,15 @@ type Props = {
 
 /** Rearrange / play: pixels before a press becomes a drag. */
 const DRAG_THRESHOLD_PX = 12;
+/** Ghost eases into the pocket, then the hand commits. */
+const SETTLE_MS = 210;
+
+const shoveSpring = {
+  type: "spring" as const,
+  stiffness: 520,
+  damping: 28,
+  mass: 0.68,
+};
 
 type Density = "desktop" | "portrait" | "landscape";
 
@@ -48,7 +57,11 @@ type PointerDrag = {
   x: number;
   y: number;
   pointerId: number;
+  tilt: number;
+  settling: boolean;
 };
+
+type HandTurn = { top: number; bottom: number; token: number };
 
 function rackFaceSize(count: number, width: number, density: Density) {
   /** Shared bump for tile + stand height (lockstep — no CSS scale). */
@@ -105,23 +118,88 @@ function dropSideAtPoint(x: number, y: number): ChainSide | null {
   return null;
 }
 
-/** Insert index among `handIds` after removing `dragId`, based on pointer x. */
-function reorderIndexAtX(
-  x: number,
-  handIds: string[],
-  dragId: string
-): number {
-  const others = handIds.filter((id) => id !== dragId);
-  if (others.length === 0) return 0;
-  for (let i = 0; i < others.length; i += 1) {
-    const el = document.querySelector(
-      `[data-hand-tile="${others[i]}"]`
-    ) as HTMLElement | null;
-    if (!el) continue;
-    const rect = el.getBoundingClientRect();
-    if (x < rect.left + rect.width / 2) return i;
-  }
-  return others.length;
+function clampIndex(index: number, max: number) {
+  return Math.max(0, Math.min(max, index));
+}
+
+/**
+ * Insert index among the tiles that stay on the rack.
+ * `rowCenter` is the rack row's midpoint; the row is treated as if the
+ * pocket is already open so the target does not chase the sliding tiles.
+ */
+function insertIndexFromPointer(
+  clientX: number,
+  rowCenter: number,
+  others: number,
+  face: number,
+  gap: number
+) {
+  const cells = others + 1;
+  const stride = face + gap;
+  const width = cells * face + Math.max(0, cells - 1) * gap;
+  const left = rowCenter - width / 2;
+  if (stride <= 0) return 0;
+  const rel = clientX - (left + face / 2);
+  return clampIndex(Math.round(rel / stride), others);
+}
+
+function boneSx(immersive: boolean) {
+  if (!immersive) return {};
+  return {
+    position: "relative",
+    background: "linear-gradient(125deg, #fffcf4 25%, #f3e5cb)",
+    boxShadow:
+      "inset 1px 2px 2px #fff, inset -1px -2px 2px #d5bc98, 0 3px #aa8b65, 0 6px 5px #170d08",
+    "&::after": {
+      content: '""',
+      position: "absolute",
+      left: "50%",
+      top: "50%",
+      transform: "translate(-50%,-50%)",
+      width: "17%",
+      aspectRatio: 1,
+      borderRadius: "50%",
+      background:
+        "radial-gradient(circle at 35% 28%, #fff3bd, #c48b32 54%, #573115 75%)",
+    },
+  };
+}
+
+/** Empty bone the held tile will drop into. */
+function HandPocket({ face }: { face: number }) {
+  const radius = Math.max(3, Math.round(face * 0.14));
+  const divider = Math.max(1, Math.round(face * 0.06));
+  return (
+    <Box
+      data-hand-slot=""
+      aria-hidden
+      sx={{
+        width: face,
+        height: face * 2,
+        borderRadius: `${radius}px`,
+        boxSizing: "border-box",
+        position: "relative",
+        background:
+          "linear-gradient(165deg, rgba(255,253,248,0.88) 0%, rgba(243,226,196,0.62) 100%)",
+        border: "2px solid rgba(255, 246, 220, 0.98)",
+        boxShadow:
+          "0 0 0 4px rgba(232, 176, 92, 0.42), 0 8px 16px rgba(0,0,0,0.28)",
+      }}
+    >
+      <Box
+        sx={{
+          position: "absolute",
+          left: "16%",
+          right: "16%",
+          top: "50%",
+          height: divider,
+          transform: "translateY(-50%)",
+          borderRadius: 1,
+          background: "rgba(36, 29, 20, 0.42)",
+        }}
+      />
+    </Box>
+  );
 }
 
 /**
@@ -154,20 +232,43 @@ export default function PlayHand({
       : "portrait";
 
   const playableIds = new Set(legal.map((m) => m.tileId));
+  const reduceMotion = useReducedMotion();
   const [rackWidth, setRackWidth] = useState(360);
   const rackRef = useRef<HTMLDivElement | null>(null);
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const pressRef = useRef<{
     tileId: string;
     startX: number;
     startY: number;
     dragging: boolean;
+    lastX: number;
   } | null>(null);
   const suppressClickRef = useRef(false);
+  const settlingRef = useRef(false);
+  const settleTimer = useRef<number | null>(null);
+  const handRef = useRef(hand);
+  const insertRef = useRef<number | null>(null);
+  const onReorderRef = useRef(onReorder);
+  const flipRef = useRef(new Map<string, boolean>());
+  const faceRef = useRef(new Map<string, { top: number; bottom: number }>());
+  const turnTokenRef = useRef(0);
+  const [turns, setTurns] = useState<Record<string, HandTurn>>({});
   const [pointerDrag, setPointerDrag] = useState<PointerDrag | null>(null);
   const [insertIndex, setInsertIndex] = useState<number | null>(null);
+  const [optimisticIds, setOptimisticIds] = useState<string[] | null>(null);
+  handRef.current = hand;
+  insertRef.current = insertIndex;
+  onReorderRef.current = onReorder;
 
   const clearPress = () => {
     pressRef.current = null;
+  };
+
+  const clearSettle = () => {
+    if (settleTimer.current != null) {
+      window.clearTimeout(settleTimer.current);
+      settleTimer.current = null;
+    }
   };
 
   useEffect(() => {
@@ -181,6 +282,18 @@ export default function PlayHand({
     return () => ro.disconnect();
   }, []);
 
+  useEffect(() => {
+    return () => clearSettle();
+  }, []);
+
+  useEffect(() => {
+    if (!optimisticIds) return;
+    const ids = hand.map((tile) => tile.id);
+    const sameLength = ids.length === optimisticIds.length;
+    const sameOrder = sameLength && ids.every((id, index) => id === optimisticIds[index]);
+    if (!sameLength || sameOrder) setOptimisticIds(null);
+  }, [hand, optimisticIds]);
+
   const tight = density !== "desktop";
   const landscape = density === "landscape";
   const tileGap = landscape ? 2 : tight ? 3 : immersive ? 6 : 2;
@@ -192,36 +305,185 @@ export default function PlayHand({
   const desktopSlots = Math.max(handSlots, hand.length, 1);
   const desktopRowWidth =
     desktopSlots * face + Math.max(0, desktopSlots - 1) * tileGap + 35;
+  const stride = face + tileGap;
+  const shove = reduceMotion ? { duration: 0 } : shoveSpring;
+  const settleMs = reduceMotion ? 0 : SETTLE_MS;
 
-  const endPointerDrag = (
+  const restingHand = useMemo(() => {
+    if (pointerDrag || !optimisticIds || optimisticIds.length !== hand.length) return hand;
+    const byId = new Map(hand.map((tile) => [tile.id, tile]));
+    const next: Tile[] = [];
+    for (const id of optimisticIds) {
+      const tile = byId.get(id);
+      if (!tile) return hand;
+      next.push(tile);
+    }
+    return next;
+  }, [hand, optimisticIds, pointerDrag]);
+
+  const dragId = pointerDrag?.tileId ?? null;
+  const gapIndex = dragId ? insertIndex : null;
+  const cellCount = dragId
+    ? hand.length - (gapIndex == null ? 1 : 0)
+    : restingHand.length;
+  const rowWidth =
+    cellCount <= 0 ? 0 : cellCount * face + Math.max(0, cellCount - 1) * tileGap;
+
+  const rowCenter = () => {
+    const row = rowRef.current?.getBoundingClientRect();
+    if (!row) return null;
+    return row.left + row.width / 2;
+  };
+
+  const overRack = (x: number, y: number) => {
+    const rack = rackRef.current?.getBoundingClientRect();
+    if (!rack) return false;
+    return (
+      x >= rack.left - 16 &&
+      x <= rack.right + 16 &&
+      y >= rack.top - face * 2.2 &&
+      y <= rack.bottom + 28
+    );
+  };
+
+  const indexAt = (clientX: number) => {
+    const center = rowCenter();
+    if (center == null) return 0;
+    return insertIndexFromPointer(
+      clientX,
+      center,
+      Math.max(0, handRef.current.length - 1),
+      face,
+      tileGap
+    );
+  };
+
+  const slotCenter = (index: number) => {
+    const row = rowRef.current?.getBoundingClientRect();
+    if (!row) return null;
+    const cells = handRef.current.length;
+    const width = cells * face + Math.max(0, cells - 1) * tileGap;
+    const left = row.left + row.width / 2 - width / 2;
+    return {
+      x: left + index * stride + face / 2,
+      y: row.bottom - face,
+    };
+  };
+
+  const xOf = (tileId: string) => {
+    if (!dragId || !pointerDrag) {
+      const index = restingHand.findIndex((tile) => tile.id === tileId);
+      return Math.max(0, index) * stride;
+    }
+    if (tileId === dragId) return (gapIndex ?? 0) * stride;
+    const others = hand.filter((tile) => tile.id !== dragId);
+    let index = others.findIndex((tile) => tile.id === tileId);
+    if (index < 0) return 0;
+    if (gapIndex != null && index >= gapIndex) index += 1;
+    return index * stride;
+  };
+
+  const rememberGap = (next: number | null) => {
+    insertRef.current = next;
+    setInsertIndex(next);
+  };
+
+  const finishDrag = (
     clientX: number,
     clientY: number,
     tileId: string,
     wasDragging: boolean
   ) => {
+    clearSettle();
     clearPress();
-    setPointerDrag(null);
-    setInsertIndex(null);
-
-    if (!wasDragging) return;
+    if (!wasDragging) {
+      setPointerDrag(null);
+      rememberGap(null);
+      return;
+    }
 
     const side = dropSideAtPoint(clientX, clientY);
     if (side && onDropSide && !disabled && playableIds.has(tileId)) {
+      settlingRef.current = false;
+      setPointerDrag(null);
+      rememberGap(null);
       onDropSide(side, tileId);
       return;
     }
-    if (!onReorder) return;
-    const rack = rackRef.current?.getBoundingClientRect();
-    const overHand = !rack
-      || (clientY >= rack.top - 36 && clientY <= rack.bottom + 48);
-    if (!overHand) return;
-    const from = hand.findIndex((t) => t.id === tileId);
-    if (from < 0) return;
-    onReorder(
-      from,
-      reorderIndexAtX(clientX, hand.map((t) => t.id), tileId)
+
+    const rackHit = overRack(clientX, clientY);
+    const from = handRef.current.findIndex((tile) => tile.id === tileId);
+    const to = rackHit ? (insertRef.current ?? indexAt(clientX)) : from;
+    const spot = to >= 0 ? slotCenter(to) : null;
+    if (rackHit) rememberGap(to);
+    else if (from >= 0) rememberGap(from);
+
+    settlingRef.current = true;
+    setPointerDrag((current) =>
+      current && current.tileId === tileId
+        ? {
+            ...current,
+            x: spot?.x ?? clientX,
+            y: spot?.y ?? clientY,
+            tilt: 0,
+            settling: true,
+          }
+        : current
     );
+
+    clearSettle();
+    settleTimer.current = window.setTimeout(() => {
+      settleTimer.current = null;
+      settlingRef.current = false;
+      setPointerDrag(null);
+      rememberGap(null);
+      if (!rackHit || from < 0 || to < 0) return;
+      const ids = handRef.current.map((tile) => tile.id);
+      const next = ids.filter((id) => id !== tileId);
+      next.splice(clampIndex(to, next.length), 0, tileId);
+      setOptimisticIds(next);
+      onReorderRef.current?.(from, to);
+    }, settleMs);
   };
+
+  const justTurned: Record<string, HandTurn> = {};
+  for (const tile of hand) {
+    const flipped = !!tile.rackFlip;
+    const facesNow = rackDisplayFaces(tile);
+    const prev = flipRef.current.get(tile.id);
+    if (prev === undefined) {
+      flipRef.current.set(tile.id, flipped);
+      faceRef.current.set(tile.id, facesNow);
+      continue;
+    }
+    if (prev === flipped) continue;
+    const previousFaces = faceRef.current.get(tile.id) ?? facesNow;
+    flipRef.current.set(tile.id, flipped);
+    faceRef.current.set(tile.id, facesNow);
+    if (reduceMotion) continue;
+    turnTokenRef.current += 1;
+    justTurned[tile.id] = {
+      top: previousFaces.top,
+      bottom: previousFaces.bottom,
+      token: turnTokenRef.current,
+    };
+  }
+  if (Object.keys(justTurned).length > 0) {
+    setTurns((current) => ({ ...current, ...justTurned }));
+  }
+  const activeTurns = { ...turns, ...justTurned };
+
+  const finishTurn = (tileId: string, token: number) => {
+    setTurns((current) => {
+      const entry = current[tileId];
+      if (!entry || entry.token !== token) return current;
+      const next = { ...current };
+      delete next[tileId];
+      return next;
+    });
+  };
+
+  const turnSpring = { type: "spring" as const, stiffness: 520, damping: 32, mass: 0.45 };
 
   return (
     <Box
@@ -281,67 +543,58 @@ export default function PlayHand({
             {t("playEmptyHand")}
           </Typography>
         ) : (
-          <Stack
-            direction="row"
-            alignItems="flex-end"
-            justifyContent="center"
-            sx={{
-              gap: `${tileGap}px`,
-              minHeight: face * 2 + 2,
+          <motion.div
+            ref={rowRef}
+            initial={false}
+            animate={{ width: rowWidth }}
+            transition={shove}
+            style={{
               position: "relative",
-              zIndex: 1,
+              height: face * 2,
+              flexShrink: 0,
             }}
           >
-            {hand.map((tile, index) => {
+            {gapIndex != null && (
+              <motion.div
+                key="hand-pocket"
+                initial={{ opacity: 0, scale: 0.92, left: gapIndex * stride }}
+                animate={{ opacity: 1, scale: 1, left: gapIndex * stride }}
+                transition={shove}
+                style={{
+                  position: "absolute",
+                  bottom: 0,
+                  zIndex: 1,
+                  pointerEvents: "none",
+                }}
+              >
+                <HandPocket face={face} />
+              </motion.div>
+            )}
+            {hand.map((tile) => {
               const canPlay = playableIds.has(tile.id);
               const selected = selectedId === tile.id;
               const ghosting = pointerDrag?.tileId === tile.id;
               const faces = rackDisplayFaces(tile);
-              const showInsertBefore =
-                insertIndex != null &&
-                pointerDrag != null &&
-                pointerDrag.tileId !== tile.id &&
-                insertIndex ===
-                  hand
-                    .filter((t) => t.id !== pointerDrag.tileId)
-                    .findIndex((t) => t.id === tile.id);
               return (
                 <motion.div
                   key={tile.id}
-                  layout={!pointerDrag}
-                  initial={{ opacity: 0, y: 10 }}
+                  initial={false}
                   animate={{
-                    opacity: ghosting ? 0.35 : 1,
+                    left: xOf(tile.id),
                     y: selected && !ghosting ? -lift : 0,
+                    opacity: ghosting ? 0 : 1,
                   }}
                   transition={{
-                    delay: pointerDrag ? 0 : index * 0.015,
-                    type: "spring",
-                    stiffness: 400,
-                    damping: 28,
+                    left: shove,
+                    y: shove,
+                    opacity: { duration: ghosting ? 0.08 : 0 },
                   }}
                   style={{
-                    flexShrink: 0,
-                    position: "relative",
-                    zIndex:
-                      selected || ghosting ? 40 : 2,
+                    position: "absolute",
+                    bottom: 0,
+                    zIndex: ghosting ? 0 : activeTurns[tile.id] ? 6 : selected ? 4 : 2,
                   }}
                 >
-                  {showInsertBefore && (
-                    <Box
-                      aria-hidden
-                      sx={{
-                        position: "absolute",
-                        left: -Math.max(2, tileGap),
-                        top: 4,
-                        bottom: 4,
-                        width: 3,
-                        borderRadius: 1,
-                        backgroundColor: "#E8A04A",
-                        zIndex: 5,
-                      }}
-                    />
-                  )}
                   <Box
                     component="button"
                     type="button"
@@ -354,18 +607,24 @@ export default function PlayHand({
                       onSelect(tile.id);
                     }}
                     onPointerDown={(event) => {
+                      if (settlingRef.current) return;
                       suppressClickRef.current = false;
-                      event.currentTarget.setPointerCapture(event.pointerId);
+                      try {
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                      } catch {
+                        /* synthetic or already released */
+                      }
                       pressRef.current = {
                         tileId: tile.id,
                         startX: event.clientX,
                         startY: event.clientY,
+                        lastX: event.clientX,
                         dragging: false,
                       };
                     }}
                     onPointerMove={(event) => {
                       const press = pressRef.current;
-                      if (!press || press.tileId !== tile.id) return;
+                      if (!press || press.tileId !== tile.id || settlingRef.current) return;
                       const dist = Math.hypot(
                         event.clientX - press.startX,
                         event.clientY - press.startY
@@ -376,6 +635,14 @@ export default function PlayHand({
                         suppressClickRef.current = true;
                         if (canPlay) onArm?.(tile.id);
                       }
+                      const tilt = Math.max(
+                        -12,
+                        Math.min(12, (event.clientX - press.lastX) * 0.55)
+                      );
+                      press.lastX = event.clientX;
+                      const playingSide = dropSideAtPoint(event.clientX, event.clientY);
+                      const onRack = !playingSide && overRack(event.clientX, event.clientY);
+                      rememberGap(onRack ? indexAt(event.clientX) : null);
                       setPointerDrag({
                         tileId: tile.id,
                         top: faces.top,
@@ -383,19 +650,14 @@ export default function PlayHand({
                         x: event.clientX,
                         y: event.clientY,
                         pointerId: event.pointerId,
+                        tilt,
+                        settling: false,
                       });
-                      setInsertIndex(
-                        reorderIndexAtX(
-                          event.clientX,
-                          hand.map((t) => t.id),
-                          tile.id
-                        )
-                      );
                     }}
                     onPointerUp={(event) => {
                       const press = pressRef.current;
                       if (!press || press.tileId !== tile.id) return;
-                      endPointerDrag(
+                      finishDrag(
                         event.clientX,
                         event.clientY,
                         tile.id,
@@ -410,9 +672,42 @@ export default function PlayHand({
                       }
                     }}
                     onPointerCancel={() => {
+                      const press = pressRef.current;
+                      if (!press || press.tileId !== tile.id || settlingRef.current) return;
+                      if (!press.dragging) {
+                        clearPress();
+                        setPointerDrag(null);
+                        rememberGap(null);
+                        return;
+                      }
+                      const from = handRef.current.findIndex((item) => item.id === press.tileId);
                       clearPress();
-                      setPointerDrag(null);
-                      setInsertIndex(null);
+                      if (from < 0) {
+                        setPointerDrag(null);
+                        rememberGap(null);
+                        return;
+                      }
+                      rememberGap(from);
+                      const spot = slotCenter(from);
+                      settlingRef.current = true;
+                      setPointerDrag((current) =>
+                        current
+                          ? {
+                              ...current,
+                              x: spot?.x ?? current.x,
+                              y: spot?.y ?? current.y,
+                              tilt: 0,
+                              settling: true,
+                            }
+                          : current
+                      );
+                      clearSettle();
+                      settleTimer.current = window.setTimeout(() => {
+                        settleTimer.current = null;
+                        settlingRef.current = false;
+                        setPointerDrag(null);
+                        rememberGap(null);
+                      }, settleMs);
                     }}
                     aria-label={`${t("playTileAria", { a: tile.a, b: tile.b })}, ${t("playRearrangeDrag")}, ${t("playFlipTileHint")}${
                       canPlay ? t("playTilePlayable") : ""
@@ -428,7 +723,7 @@ export default function PlayHand({
                       filter: selected
                         ? `drop-shadow(0 5px 7px ${alpha("#B4542F", 0.45)})`
                         : `drop-shadow(0 2px 3px ${alpha("#000", 0.35)})`,
-                      outline: selected
+                      outline: selected && !ghosting
                         ? `2px solid ${immersive ? "#ffd479" : alpha("#B4542F", 0.9)}`
                         : "1.5px solid transparent",
                       outlineOffset: 1,
@@ -442,44 +737,37 @@ export default function PlayHand({
                       },
                     }}
                   >
-                    <DominoTile
-                      top={faces.top}
-                      bottom={faces.bottom}
-                      size={face}
-                      highContrast
-                      sx={immersive ? {
-                        position: "relative",
-                        background: "linear-gradient(125deg, #fffcf4 25%, #f3e5cb)",
-                        boxShadow: "inset 1px 2px 2px #fff, inset -1px -2px 2px #d5bc98, 0 3px #aa8b65, 0 6px 5px #170d08",
-                        "&::after": {
-                          content: '""', position: "absolute", left: "50%", top: "50%",
-                          transform: "translate(-50%,-50%)", width: "17%", aspectRatio: 1,
-                          borderRadius: "50%", background: "radial-gradient(circle at 35% 28%, #fff3bd, #c48b32 54%, #573115 75%)",
-                        },
-                      } : {}}
-                    />
+                    {activeTurns[tile.id] ? (
+                      <motion.div
+                        key={activeTurns[tile.id].token}
+                        initial={{ rotate: 0 }}
+                        animate={{ rotate: 180 }}
+                        transition={{ rotate: turnSpring }}
+                        onAnimationComplete={() => finishTurn(tile.id, activeTurns[tile.id].token)}
+                        style={{ transformOrigin: "50% 50%", lineHeight: 0 }}
+                      >
+                        <DominoTile
+                          top={activeTurns[tile.id].top}
+                          bottom={activeTurns[tile.id].bottom}
+                          size={face}
+                          highContrast
+                          sx={boneSx(immersive)}
+                        />
+                      </motion.div>
+                    ) : (
+                      <DominoTile
+                        top={faces.top}
+                        bottom={faces.bottom}
+                        size={face}
+                        highContrast
+                        sx={boneSx(immersive)}
+                      />
+                    )}
                   </Box>
                 </motion.div>
               );
             })}
-            {pointerDrag &&
-              insertIndex != null &&
-              pointerDrag &&
-              insertIndex >=
-                hand.filter((t) => t.id !== pointerDrag.tileId).length && (
-                <Box
-                  aria-hidden
-                  sx={{
-                    width: 3,
-                    alignSelf: "stretch",
-                    minHeight: face * 2,
-                    borderRadius: 1,
-                    backgroundColor: "#E8A04A",
-                    flexShrink: 0,
-                  }}
-                />
-              )}
-          </Stack>
+          </motion.div>
         )}
       </Box>
       <Box
@@ -498,17 +786,33 @@ export default function PlayHand({
       />
 
       {pointerDrag && (
-        <Box
-          sx={{
-            position: "fixed",
+        <motion.div
+          initial={false}
+          animate={{
             left: pointerDrag.x,
             top: pointerDrag.y,
-            transform: "translate(-50%, -60%)",
+            x: "-50%",
+            y: pointerDrag.settling ? "-50%" : "-72%",
+            rotate: pointerDrag.settling ? 0 : pointerDrag.tilt,
+            scale: pointerDrag.settling ? 1 : 1.04,
+          }}
+          transition={
+            pointerDrag.settling
+              ? { duration: settleMs / 1000, ease: [0.22, 0.9, 0.3, 1] }
+              : {
+                  left: { duration: 0 },
+                  top: { duration: 0 },
+                  x: { duration: 0 },
+                  y: { duration: 0 },
+                  rotate: { duration: 0.08 },
+                  scale: { duration: 0.08 },
+                }
+          }
+          style={{
+            position: "fixed",
             zIndex: 1400,
             pointerEvents: "none",
-            // Solid drag image (pointer path); avoid browser HTML5 ghost fade.
-            opacity: 1,
-            filter: `drop-shadow(0 8px 14px ${alpha("#000", 0.45)})`,
+            filter: `drop-shadow(0 10px 16px ${alpha("#000", 0.5)})`,
           }}
         >
           <DominoTile
@@ -516,8 +820,9 @@ export default function PlayHand({
             bottom={pointerDrag.bottom}
             size={face}
             highContrast
+            sx={boneSx(immersive)}
           />
-        </Box>
+        </motion.div>
       )}
     </Box>
   );

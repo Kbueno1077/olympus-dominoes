@@ -51,19 +51,6 @@ html {
   overflow: hidden;
 }
 
-html.play-match {
-  /* A little taller than the visible window so mobile browsers can tuck
-     the address bar and bottom toolbar once a match starts. */
-  height: 100lvh;
-  max-height: none;
-  overflow-y: auto;
-}
-
-html.play-match body {
-  height: 100lvh;
-  max-height: none;
-}
-
 body {
   color: rgb(var(--foreground));
   background-color: rgb(var(--background));
