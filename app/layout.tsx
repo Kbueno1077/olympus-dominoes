@@ -42,8 +42,6 @@ export const viewport: Viewport = {
     initialScale: 1,
     maximumScale: 1,
     width: "device-width",
-    viewportFit: "cover",
-    interactiveWidget: "resizes-content",
     themeColor: "#F1E7D6",
 };
 
