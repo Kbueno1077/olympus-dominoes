@@ -43,12 +43,13 @@ type Props = {
   flyingTileId?: string | null;
   /**
    * Board tile density:
-   * - narrow: portrait size, then 40% smaller (phone width)
-   * - portrait: ~30% smaller than original (short, but not a narrow phone)
+   * - portrait: ~30% smaller than original (phones upright)
    * - landscape: original pre-shrink size
    * - default: desktop
    */
-  tileScale?: "default" | "portrait" | "landscape" | "narrow";
+  tileScale?: "default" | "portrait" | "landscape";
+  /** Starting size of 3D tiles already on the table. Narrow phones use 0.6. */
+  playedFaceScale?: number;
 };
 
 /**
@@ -66,6 +67,7 @@ export default function PlayChain({
   activeSides = [],
   flyingTileId = null,
   tileScale = "default",
+  playedFaceScale = 1,
 }: Props) {
   const { t } = useTranslation();
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -144,16 +146,11 @@ export default function PlayChain({
   const boardH = measured ? boardSize.h : 420;
   const short = Math.min(boardW, boardH);
   const base = Math.floor(short / 10);
-  const portraitFace = Math.min(23, Math.floor(base * 0.63));
   let flatFace: number;
   switch (tileScale) {
-    case "narrow":
-      // Phones start the train 40% under the portrait size.
-      flatFace = Math.max(10, Math.floor(portraitFace * 0.6));
-      break;
     case "portrait":
       // ~37% smaller than original (~10% under the prior portrait size).
-      flatFace = Math.max(14, portraitFace);
+      flatFace = Math.max(14, Math.min(23, Math.floor(base * 0.63)));
       break;
     case "landscape":
       // Original sizing (before the 50% cut).
@@ -168,12 +165,11 @@ export default function PlayChain({
       break;
     }
   }
-  const faceScale = tileScale === "narrow" ? 0.6 : 1;
   const { layout, face } = useMemo(
     () => view
-      ? layoutTableChain(view, chain, prefs, openingTileId, faceScale)
+      ? layoutTableChain(view, chain, prefs, openingTileId, playedFaceScale)
       : { layout: layoutChain(chain, boardW, boardH, flatFace, 2, prefs, openingTileId), face: flatFace },
-    [view, chain, boardW, boardH, flatFace, faceScale, prefs, openingTileId]
+    [view, chain, boardW, boardH, flatFace, playedFaceScale, prefs, openingTileId]
   );
   const dropAnchorSize = view
     ? Math.max(32, Math.round(face * 1.25))

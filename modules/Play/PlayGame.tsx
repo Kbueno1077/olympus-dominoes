@@ -130,13 +130,11 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   );
   const compact = narrowWidth || shortHeight || landscapePhone;
   const tileScale =
-    narrowWidth
-      ? "narrow"
-      : landscapePhone
-        ? "landscape"
-        : shortHeight
-          ? "portrait"
-          : "default";
+    landscapePhone
+      ? "landscape"
+      : narrowWidth || shortHeight
+        ? "portrait"
+        : "default";
   const [modeId, setModeId] = useState<PlayModeId>("2v2");
   const [setId, setSetId] = useState<DominoSetId>("double_nine");
   const [maxPoints, setMaxPoints] = useState(150);
@@ -956,6 +954,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                         pendingFlight?.tileId ?? flight?.tileId ?? null
                       }
                       tileScale={tileScale}
+                      playedFaceScale={immersive && narrowWidth ? 0.6 : 1}
                     />
                   </Box>
 

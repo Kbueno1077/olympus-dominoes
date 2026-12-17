@@ -82,7 +82,7 @@ describe.each([false, true])("3D table (overhead: %s)", (overhead) => {
   );
 });
 
-it("starts a narrow phone train 40% smaller than the wide-screen size", () => {
+it("starts a 3D train 40% smaller when the phone scale is applied", () => {
   const view = tableView(390, 700, false, false);
   const chain = shuffleTiles(buildSet(9), 4).slice(0, 3).map((tile) => ({
     ...tile, left: tile.a, right: tile.b, playedBy: 0,
