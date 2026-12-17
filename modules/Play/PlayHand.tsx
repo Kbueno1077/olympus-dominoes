@@ -28,11 +28,7 @@ type Props = {
    * rack still spans full width.
    */
   compact?: boolean;
-  /** Drag tiles to reorder; play / board drops are disabled. */
-  rearrange?: boolean;
   onReorder?: (fromIndex: number, toIndex: number) => void;
-  /** Flip a tile 180° on the rack (e.g. tap while rearranging). */
-  onFlip?: (tileId: string) => void;
   /**
    * Opening-hand slot count (e.g. 10 for double nine). Desktop stand width
    * hugs this many tiles; mobile stays full-bleed.
@@ -131,9 +127,8 @@ function reorderIndexAtX(
 /**
  * Player rack: tiles stand close on a wooden lip, like a real mesa stand.
  * Mobile: full-bleed width. Desktop: width hugs the opening hand (handSlots).
- * Play: tap select, double-tap play, press+slide to drag onto zones
- * (pointer preview — solid opacity, not the browser’s faded HTML5 ghost).
- * Rearrange: drag to reorder.
+ * Play: one tap rotates, a second tap plays, drag along the rack reorders,
+ * drag onto L or R plays.
  */
 export default function PlayHand({
   immersive = false,
@@ -145,9 +140,7 @@ export default function PlayHand({
   onArm,
   onDropSide,
   compact = false,
-  rearrange = false,
   onReorder,
-  onFlip,
   handSlots = 10,
 }: Props) {
   const { t } = useTranslation();
@@ -212,21 +205,22 @@ export default function PlayHand({
 
     if (!wasDragging) return;
 
-    if (rearrange && onReorder) {
-      const from = hand.findIndex((t) => t.id === tileId);
-      if (from < 0) return;
-      const to = reorderIndexAtX(
-        clientX,
-        hand.map((t) => t.id),
-        tileId
-      );
-      onReorder(from, to);
+    const side = dropSideAtPoint(clientX, clientY);
+    if (side && onDropSide && !disabled && playableIds.has(tileId)) {
+      onDropSide(side, tileId);
       return;
     }
-
-    if (!onDropSide) return;
-    const side = dropSideAtPoint(clientX, clientY);
-    if (side) onDropSide(side, tileId);
+    if (!onReorder) return;
+    const rack = rackRef.current?.getBoundingClientRect();
+    const overHand = !rack
+      || (clientY >= rack.top - 36 && clientY <= rack.bottom + 48);
+    if (!overHand) return;
+    const from = hand.findIndex((t) => t.id === tileId);
+    if (from < 0) return;
+    onReorder(
+      from,
+      reorderIndexAtX(clientX, hand.map((t) => t.id), tileId)
+    );
   };
 
   return (
@@ -246,9 +240,7 @@ export default function PlayHand({
         background:
           "linear-gradient(180deg, #9A7350 0%, #7A5638 38%, #5C4028 100%)",
         boxShadow: (theme) =>
-          rearrange
-            ? `0 0 0 2px ${alpha("#E8A04A", 0.85)}, 0 8px 22px -12px ${alpha(theme.palette.common.black, 0.5)}, inset 0 1px 0 ${alpha("#FBF5E9", 0.22)}`
-            : `0 8px 22px -12px ${alpha(theme.palette.common.black, 0.5)}, inset 0 1px 0 ${alpha("#FBF5E9", 0.22)}`,
+          `0 8px 22px -12px ${alpha(theme.palette.common.black, 0.5)}, inset 0 1px 0 ${alpha("#FBF5E9", 0.22)}`,
         px: landscape ? 0.35 : tight ? 0.45 : { xs: 0.6, sm: 1 },
         pt: landscape ? 0.3 : tight ? 0.45 : { xs: 0.75, sm: 0.9 },
         pb: landscape ? 0.2 : tight ? 0.3 : { xs: 0.55, sm: 0.7 },
@@ -301,12 +293,11 @@ export default function PlayHand({
             }}
           >
             {hand.map((tile, index) => {
-              const canPlay = !rearrange && playableIds.has(tile.id);
-              const selected = !rearrange && selectedId === tile.id;
+              const canPlay = playableIds.has(tile.id);
+              const selected = selectedId === tile.id;
               const ghosting = pointerDrag?.tileId === tile.id;
               const faces = rackDisplayFaces(tile);
               const showInsertBefore =
-                rearrange &&
                 insertIndex != null &&
                 pointerDrag != null &&
                 pointerDrag.tileId !== tile.id &&
@@ -333,7 +324,7 @@ export default function PlayHand({
                     flexShrink: 0,
                     position: "relative",
                     zIndex:
-                      selected || ghosting ? 40 : canPlay || rearrange ? 2 : 1,
+                      selected || ghosting ? 40 : 2,
                   }}
                 >
                   {showInsertBefore && (
@@ -355,9 +346,7 @@ export default function PlayHand({
                     component="button"
                     type="button"
                     draggable={false}
-                    disabled={rearrange ? false : disabled || !canPlay}
                     onClick={() => {
-                      if (rearrange) return;
                       if (suppressClickRef.current) {
                         suppressClickRef.current = false;
                         return;
@@ -365,20 +354,7 @@ export default function PlayHand({
                       onSelect(tile.id);
                     }}
                     onPointerDown={(event) => {
-                      // A successful drop unmounts its button before the click can fire.
                       suppressClickRef.current = false;
-                      if (rearrange) {
-                        if (!onReorder || hand.length < 2) return;
-                        event.currentTarget.setPointerCapture(event.pointerId);
-                        pressRef.current = {
-                          tileId: tile.id,
-                          startX: event.clientX,
-                          startY: event.clientY,
-                          dragging: false,
-                        };
-                        return;
-                      }
-                      if (disabled || !canPlay || !onDropSide) return;
                       event.currentTarget.setPointerCapture(event.pointerId);
                       pressRef.current = {
                         tileId: tile.id,
@@ -398,7 +374,7 @@ export default function PlayHand({
                       if (!press.dragging) {
                         press.dragging = true;
                         suppressClickRef.current = true;
-                        if (!rearrange) onArm?.(tile.id);
+                        if (canPlay) onArm?.(tile.id);
                       }
                       setPointerDrag({
                         tileId: tile.id,
@@ -408,29 +384,23 @@ export default function PlayHand({
                         y: event.clientY,
                         pointerId: event.pointerId,
                       });
-                      if (rearrange) {
-                        setInsertIndex(
-                          reorderIndexAtX(
-                            event.clientX,
-                            hand.map((t) => t.id),
-                            tile.id
-                          )
-                        );
-                      }
+                      setInsertIndex(
+                        reorderIndexAtX(
+                          event.clientX,
+                          hand.map((t) => t.id),
+                          tile.id
+                        )
+                      );
                     }}
                     onPointerUp={(event) => {
                       const press = pressRef.current;
                       if (!press || press.tileId !== tile.id) return;
-                      const wasDragging = press.dragging;
                       endPointerDrag(
                         event.clientX,
                         event.clientY,
                         tile.id,
-                        wasDragging
+                        press.dragging
                       );
-                      if (rearrange && !wasDragging) {
-                        onFlip?.(tile.id);
-                      }
                       try {
                         event.currentTarget.releasePointerCapture(
                           event.pointerId
@@ -444,12 +414,8 @@ export default function PlayHand({
                       setPointerDrag(null);
                       setInsertIndex(null);
                     }}
-                    aria-label={`${t("playTileAria", { a: tile.a, b: tile.b })}${
-                      rearrange
-                        ? `, ${t("playRearrangeDrag")}, ${t("playFlipTileHint")}`
-                        : canPlay
-                          ? t("playTilePlayable")
-                          : ""
+                    aria-label={`${t("playTileAria", { a: tile.a, b: tile.b })}, ${t("playRearrangeDrag")}, ${t("playFlipTileHint")}${
+                      canPlay ? t("playTilePlayable") : ""
                     }`}
                     data-hand-tile={tile.id}
                     sx={{
@@ -457,36 +423,22 @@ export default function PlayHand({
                       m: 0,
                       border: "none",
                       background: "transparent",
-                      cursor: rearrange
-                        ? "grab"
-                        : disabled || !canPlay
-                          ? "default"
-                          : "grab",
-                      opacity: rearrange
-                        ? 1
-                        : canPlay || disabled
-                          ? 1
-                          : 0.4,
+                      cursor: "grab",
+                      opacity: canPlay || disabled ? 1 : 0.72,
                       filter: selected
                         ? `drop-shadow(0 5px 7px ${alpha("#B4542F", 0.45)})`
-                        : rearrange || canPlay
-                          ? `drop-shadow(0 2px 3px ${alpha("#000", 0.35)})`
-                          : "none",
+                        : `drop-shadow(0 2px 3px ${alpha("#000", 0.35)})`,
                       outline: selected
                         ? `2px solid ${immersive ? "#ffd479" : alpha("#B4542F", 0.9)}`
-                        : rearrange
-                          ? `1.5px solid ${alpha("#E8A04A", 0.55)}`
-                          : "1.5px solid transparent",
+                        : "1.5px solid transparent",
                       outlineOffset: 1,
                       borderRadius: 1,
                       lineHeight: 0,
-                      touchAction:
-                        rearrange || canPlay ? "none" : "manipulation",
+                      touchAction: "none",
                       WebkitUserSelect: "none",
                       userSelect: "none",
                       "&:active": {
-                        cursor:
-                          rearrange || canPlay ? "grabbing" : "default",
+                        cursor: "grabbing",
                       },
                     }}
                   >
@@ -510,7 +462,7 @@ export default function PlayHand({
                 </motion.div>
               );
             })}
-            {rearrange &&
+            {pointerDrag &&
               insertIndex != null &&
               pointerDrag &&
               insertIndex >=

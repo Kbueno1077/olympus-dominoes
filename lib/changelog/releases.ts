@@ -33,6 +33,7 @@ export const CHANGELOG: ChangelogRelease[] = [
       "Home shows a picture on Play with Bots, Play with Bots 3D, and the score notepad. An open match says Now playing.",
       "When someone passes, their name grows and turns red on both bot tables, the same way it grows when it becomes their turn.",
       "On a narrow phone, tiles on the 3D table start a little smaller, and the table eases out when the train reaches the edge.",
+      "One tap turns a tile in your hand. A second tap plays it. Drag along the rack to reorder, or drag to L or R to play.",
     ],
   },
   {

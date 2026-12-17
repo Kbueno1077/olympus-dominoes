@@ -46,8 +46,20 @@ export default function AppShell({ children }) {
   useEffect(() => {
     if (!playInMatch) return;
     document.documentElement.style.setProperty("--app-header-height", "0px");
+    document.documentElement.classList.add("play-match");
+    const tuckChrome = () => {
+      const extra = document.documentElement.scrollHeight - window.innerHeight;
+      if (extra > 0) window.scrollTo(0, extra);
+    };
+    tuckChrome();
+    const later = window.setTimeout(tuckChrome, 250);
+    window.addEventListener("touchend", tuckChrome, { passive: true });
     return () => {
+      window.clearTimeout(later);
+      window.removeEventListener("touchend", tuckChrome);
+      document.documentElement.classList.remove("play-match");
       document.documentElement.style.removeProperty("--app-header-height");
+      window.scrollTo(0, 0);
     };
   }, [playInMatch]);
 
