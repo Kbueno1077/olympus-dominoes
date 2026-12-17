@@ -32,6 +32,7 @@ export const CHANGELOG: ChangelogRelease[] = [
       "The 3D setup, menus, and dialogs use the darker wood. Your 3D match is saved apart from the classic table.",
       "Home shows a picture on Play with Bots, Play with Bots 3D, and the score notepad. An open match says Now playing.",
       "When someone passes, their name grows and turns red on both bot tables, the same way it grows when it becomes their turn.",
+      "On a narrow phone, tiles already on the table start 40% smaller.",
     ],
   },
   {

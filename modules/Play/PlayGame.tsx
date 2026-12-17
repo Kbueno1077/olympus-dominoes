@@ -130,11 +130,13 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   );
   const compact = narrowWidth || shortHeight || landscapePhone;
   const tileScale =
-    landscapePhone
-      ? "landscape"
-      : narrowWidth || shortHeight
-        ? "portrait"
-        : "default";
+    narrowWidth
+      ? "narrow"
+      : landscapePhone
+        ? "landscape"
+        : shortHeight
+          ? "portrait"
+          : "default";
   const [modeId, setModeId] = useState<PlayModeId>("2v2");
   const [setId, setSetId] = useState<DominoSetId>("double_nine");
   const [maxPoints, setMaxPoints] = useState(150);

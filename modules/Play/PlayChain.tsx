@@ -43,11 +43,12 @@ type Props = {
   flyingTileId?: string | null;
   /**
    * Board tile density:
-   * - portrait: ~30% smaller than original (phones upright)
+   * - narrow: portrait size, then 40% smaller (phone width)
+   * - portrait: ~30% smaller than original (short, but not a narrow phone)
    * - landscape: original pre-shrink size
    * - default: desktop
    */
-  tileScale?: "default" | "portrait" | "landscape";
+  tileScale?: "default" | "portrait" | "landscape" | "narrow";
 };
 
 /**
@@ -143,11 +144,16 @@ export default function PlayChain({
   const boardH = measured ? boardSize.h : 420;
   const short = Math.min(boardW, boardH);
   const base = Math.floor(short / 10);
+  const portraitFace = Math.min(23, Math.floor(base * 0.63));
   let flatFace: number;
   switch (tileScale) {
+    case "narrow":
+      // Phones start the train 40% under the portrait size.
+      flatFace = Math.max(10, Math.floor(portraitFace * 0.6));
+      break;
     case "portrait":
       // ~37% smaller than original (~10% under the prior portrait size).
-      flatFace = Math.max(14, Math.min(23, Math.floor(base * 0.63)));
+      flatFace = Math.max(14, portraitFace);
       break;
     case "landscape":
       // Original sizing (before the 50% cut).
@@ -162,11 +168,12 @@ export default function PlayChain({
       break;
     }
   }
+  const faceScale = tileScale === "narrow" ? 0.6 : 1;
   const { layout, face } = useMemo(
     () => view
-      ? layoutTableChain(view, chain, prefs, openingTileId)
+      ? layoutTableChain(view, chain, prefs, openingTileId, faceScale)
       : { layout: layoutChain(chain, boardW, boardH, flatFace, 2, prefs, openingTileId), face: flatFace },
-    [view, chain, boardW, boardH, flatFace, prefs, openingTileId]
+    [view, chain, boardW, boardH, flatFace, faceScale, prefs, openingTileId]
   );
   const dropAnchorSize = view
     ? Math.max(32, Math.round(face * 1.25))

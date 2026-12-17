@@ -81,3 +81,14 @@ describe.each([false, true])("3D table (overhead: %s)", (overhead) => {
     }
   );
 });
+
+it("starts a narrow phone train 40% smaller than the wide-screen size", () => {
+  const view = tableView(390, 700, false, false);
+  const chain = shuffleTiles(buildSet(9), 4).slice(0, 3).map((tile) => ({
+    ...tile, left: tile.a, right: tile.b, playedBy: 0,
+  }));
+  const wide = layoutTableChain(view, chain, DEFAULT_LAYOUT_PREFS, chain[0].id);
+  const narrow = layoutTableChain(view, chain, DEFAULT_LAYOUT_PREFS, chain[0].id, 0.6);
+  expect(narrow.face).toBeLessThan(wide.face);
+  expect(narrow.face / wide.face).toBeCloseTo(0.6, 1);
+});
