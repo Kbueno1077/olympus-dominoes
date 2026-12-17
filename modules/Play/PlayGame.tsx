@@ -128,6 +128,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   const landscapePhone = useMediaQuery(
     `(max-height: 500px) and (min-width: ${PLAY_MOBILE_MAX_PX}px)`
   );
+  const [tableFrame, setTableFrame] = useState<HTMLDivElement | null>(null);
   const compact = narrowWidth || shortHeight || landscapePhone;
   const tileScale =
     landscapePhone
@@ -909,6 +910,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                 }}
               >
                 <Box
+                  ref={setTableFrame}
                   sx={{
                     position: "relative",
                     flex: "1 1 0",
@@ -954,7 +956,9 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                         pendingFlight?.tileId ?? flight?.tileId ?? null
                       }
                       tileScale={tileScale}
-                      playedFaceScale={immersive && narrowWidth ? 0.6 : 1}
+                      playedFaceScale={immersive && narrowWidth ? 0.69 : 1}
+                      narrow={immersive && narrowWidth}
+                      controlsRoot={tableFrame}
                     />
                   </Box>
 
@@ -1054,10 +1058,11 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                         sx={{
                           ...pressableSx,
                           position: "absolute",
-                          top: 8,
-                          right: 8,
-                          zIndex: 6,
+                          zIndex: 7,
                           pointerEvents: "auto",
+                          ...(immersive && narrowWidth
+                            ? { top: 10, left: 10 }
+                            : { top: 8, right: 8 }),
                           color: "#1A120C",
                           backgroundColor: "#FDF8EE",
                           fontWeight: 800,

@@ -17,6 +17,7 @@ import CameraswitchOutlined from "@mui/icons-material/CameraswitchOutlined";
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
 
 const TableCanvas = dynamic(() => import("./three/TableCanvas"), { ssr: false });
@@ -48,8 +49,12 @@ type Props = {
    * - default: desktop
    */
   tileScale?: "default" | "portrait" | "landscape";
-  /** Starting size of 3D tiles already on the table. Narrow phones use 0.6. */
+  /** Starting size of 3D tiles already on the table. Narrow phones use 0.69. */
   playedFaceScale?: number;
+  /** Phone-width 3D table: keep end buttons and the camera control off the tiles and seats. */
+  narrow?: boolean;
+  /** Stacking parent for the camera control, above the seat chips. */
+  controlsRoot?: HTMLElement | null;
 };
 
 /**
@@ -68,6 +73,8 @@ export default function PlayChain({
   flyingTileId = null,
   tileScale = "default",
   playedFaceScale = 1,
+  narrow = false,
+  controlsRoot = null,
 }: Props) {
   const { t } = useTranslation();
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -180,6 +187,22 @@ export default function PlayChain({
   );
   const leftAnchor = pose?.project(layout.leftAnchor, face * TILE_DEPTH) ?? layout.leftAnchor;
   const rightAnchor = pose?.project(layout.rightAnchor, face * TILE_DEPTH) ?? layout.rightAnchor;
+  const leftTip = layout.tiles[0];
+  const rightTip = layout.tiles[layout.tiles.length - 1];
+  const endGap = narrow && view ? 28 : 0;
+  const outward = (anchor: { x: number; y: number }, tile: typeof leftTip) => {
+    if (!endGap || !tile) return anchor;
+    const mid = pose?.project(
+      { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 },
+      face * TILE_DEPTH
+    ) ?? { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
+    const dx = anchor.x - mid.x;
+    const dy = anchor.y - mid.y;
+    const len = Math.hypot(dx, dy) || 1;
+    return { x: anchor.x + (dx / len) * endGap, y: anchor.y + (dy / len) * endGap };
+  };
+  const leftDrop = outward(leftAnchor, leftTip);
+  const rightDrop = outward(rightAnchor, rightTip);
   const cameraLabel = t(overhead ? "playSeated" : "playOverhead");
 
   const rotateAt = (index: number) => {
@@ -273,25 +296,32 @@ export default function PlayChain({
       {status === "ready" && pose && (
         <TableCorners pose={pose} tilt={tilt} onTilt={setTilt} />
       )}
-      {status === "ready" && (
-        <Tooltip title={cameraLabel}>
-          <IconButton
-            aria-label={cameraLabel}
-            onClick={() => {
-              setTilt(LEVEL);
-              setOverhead((v) => !v);
-            }}
-            disabled={!!flyingTileId}
-            sx={{
-              position: "absolute", right: "18%", top: 6, zIndex: 4,
-              color: "#ffe9b8", bgcolor: "#132723", border: "1px solid #b89251",
-              "&:hover": { bgcolor: "#225248" },
-            }}
-          >
-            <CameraswitchOutlined fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      )}
+      {status === "ready" && (() => {
+        const control = (
+          <Tooltip title={cameraLabel}>
+            <IconButton
+              aria-label={cameraLabel}
+              onClick={() => {
+                setTilt(LEVEL);
+                setOverhead((v) => !v);
+              }}
+              disabled={!!flyingTileId}
+              sx={{
+                position: "absolute",
+                zIndex: 6,
+                color: "#ffe9b8", bgcolor: "#132723", border: "1px solid #b89251",
+                "&:hover": { bgcolor: "#225248" },
+                ...(narrow
+                  ? { left: "50%", bottom: 18, transform: "translateX(-50%)" }
+                  : { right: "18%", top: 6 }),
+              }}
+            >
+              <CameraswitchOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        );
+        return controlsRoot ? createPortal(control, controlsRoot) : control;
+      })()}
       {presentation && status === "loading" ? null : chain.length === 0 ? (
         <Box
           component="button"
@@ -397,8 +427,8 @@ export default function PlayChain({
           })}
 
           <DropAnchor
-            x={leftAnchor.x}
-            y={leftAnchor.y}
+            x={leftDrop.x}
+            y={leftDrop.y}
             side="left"
             label="L"
             immersive={!!view}
@@ -419,8 +449,8 @@ export default function PlayChain({
             }
           />
           <DropAnchor
-            x={rightAnchor.x}
-            y={rightAnchor.y}
+            x={rightDrop.x}
+            y={rightDrop.y}
             side="right"
             label="R"
             immersive={!!view}
@@ -509,6 +539,7 @@ function DropAnchor({
         border: `2px dashed ${alpha("#FBF5E9", over || active ? 0.95 : 0.45)}`,
         backgroundColor: alpha("#C08A2E", over ? 0.5 : active ? 0.28 : 0.12),
         ...(immersive && {
+          transition: "left 420ms cubic-bezier(0.22, 1, 0.36, 1), top 420ms cubic-bezier(0.22, 1, 0.36, 1)",
           borderRadius: "50%",
           border: `1px solid ${over || active ? "#fff3ce" : "#eacb8a88"}`,
           backgroundColor: over || active ? "#efbf6a" : "#112d29b8",
