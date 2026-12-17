@@ -189,7 +189,7 @@ export default function PlayChain({
   const rightAnchor = pose?.project(layout.rightAnchor, face * TILE_DEPTH) ?? layout.rightAnchor;
   const leftTip = layout.tiles[0];
   const rightTip = layout.tiles[layout.tiles.length - 1];
-  const endGap = narrow && view ? 14 : 0;
+  const endGap = narrow && view ? 7 : 0;
   const outward = (anchor: { x: number; y: number }, tile: typeof leftTip) => {
     if (!endGap || !tile) return anchor;
     const mid = pose?.project(

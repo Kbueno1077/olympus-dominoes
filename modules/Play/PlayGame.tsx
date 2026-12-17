@@ -58,7 +58,6 @@ import AutoModeOutlined from "@mui/icons-material/AutoModeOutlined";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import SortOutlined from "@mui/icons-material/SortOutlined";
-import SwapHorizOutlined from "@mui/icons-material/SwapHorizOutlined";
 import LogoutOutlined from "@mui/icons-material/LogoutOutlined";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import {
@@ -174,7 +173,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
       /* private mode */
     }
   }, []);
-  const [rearrangeMode, setRearrangeMode] = useState(false);
   const [pendingFlight, setPendingFlight] = useState<PendingFlight | null>(
     null
   );
@@ -285,7 +283,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
     setMatch(createMatch(modeId, setId, maxPoints, drawRule));
     setLogOpen(false);
     setNotesOpen(false);
-    setRearrangeMode(false);
     dismissPassFlash();
   }, [modeId, setId, maxPoints, drawRule, dismissPassFlash, playSound]);
 
@@ -485,7 +482,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
 
   const commitMove = useCallback(
     (side: ChainSide, tileId: string) => {
-      if (!match?.current || !humanTurn || rearrangeMode) return;
+      if (!match?.current || !humanTurn) return;
       const g = match.current;
       const moves = legalMovesForSeat(g, g.turn);
       const move = moves.find((m) => m.tileId === tileId && m.side === side);
@@ -519,34 +516,31 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
         setBusy(false);
       }
     },
-    [match, humanTurn, rearrangeMode]
+    [match, humanTurn]
   );
 
   const handleDropSide = (side: ChainSide, tileId: string) => {
-    if (!humanTurn || rearrangeMode || !game) return;
+    if (!humanTurn || !game) return;
     const moves = legalMovesForSeat(game, game.turn).filter(
       (m) => m.tileId === tileId && m.side === side
     );
     if (moves.length === 1) commitMove(side, tileId);
   };
 
-  /** Single tap: select only. Double tap: play if side is unambiguous. */
+  /** One tap rotates the bone. A second tap plays it when the side is clear. */
   const lastSelectRef = useRef<{ id: string; at: number } | null>(null);
   const handleSelectTile = (tileId: string) => {
-    if (!humanTurn || rearrangeMode || !game) return;
-    const moves = legal.filter((m) => m.tileId === tileId);
-    if (moves.length === 0) return;
-
     const now = Date.now();
     const prev = lastSelectRef.current;
-    const doubleTap =
-      prev?.id === tileId && now - prev.at < 420;
+    const doubleTap = prev?.id === tileId && now - prev.at < 420;
     lastSelectRef.current = { id: tileId, at: now };
-
-    if (!doubleTap) playSound("pick");
-    setSelectedId(tileId);
-    if (!doubleTap) return;
-
+    if (!doubleTap) {
+      handleFlipHandTile(tileId);
+      return;
+    }
+    if (!humanTurn || !game) return;
+    const moves = legal.filter((m) => m.tileId === tileId);
+    if (moves.length === 0) return;
     const ends = openEnds(game.chain);
     const side = autoPlaySide(moves, ends);
     if (side) commitMove(side, tileId);
@@ -554,7 +548,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
 
   /** Hold-drag arm: select only — drop / L·R chooses the side. */
   const handleArmTile = (tileId: string) => {
-    if (!humanTurn || rearrangeMode || !game) return;
+    if (!humanTurn || !game) return;
     const moves = legal.filter((m) => m.tileId === tileId);
     if (moves.length === 0) return;
     playSound("pick");
@@ -562,7 +556,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   };
 
   const handlePassOrDraw = useCallback(() => {
-    if (rearrangeMode) return;
     setMatch((current) => {
       if (!current?.current) return current;
       const g = current.current;
@@ -572,7 +565,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
       if (legalMovesForSeat(g, g.turn).length > 0) return current;
       return withGame(current, drawOrPass(g, g.turn));
     });
-  }, [rearrangeMode]);
+  }, []);
 
   const toggleAutoPass = () => {
     setAutoPass((prev) => {
@@ -582,14 +575,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
       } catch {
         /* ignore */
       }
-      return next;
-    });
-  };
-
-  const toggleRearrangeMode = () => {
-    setRearrangeMode((prev) => {
-      const next = !prev;
-      if (next) setSelectedId(null);
       return next;
     });
   };
@@ -661,7 +646,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
 
   // Auto-pass/draw when you have nothing playable — no waiting on Pass.
   useEffect(() => {
-    if (!autoPass || rearrangeMode || !match || !game) return;
+    if (!autoPass || !match || !game) return;
     if (game.phase !== "playing" || game.awaitingOpenerChoice) return;
     if (pendingFlight || flight || busy) return;
     const seat = game.seats[game.turn];
@@ -674,7 +659,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
     return () => window.clearTimeout(timer);
   }, [
     autoPass,
-    rearrangeMode,
     match,
     game,
     pendingFlight,
@@ -750,7 +734,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
 
   const labels = teamLabels(game.modeId);
 
-  const canPass = humanTurn && !rearrangeMode && legal.length === 0;
+  const canPass = humanTurn && legal.length === 0;
   const humanTeam = game.seats[0]?.team ?? 1;
   const partnerSeat = game.seats.find(
     (s) => s.team === humanTeam && s.index !== 0
@@ -780,7 +764,8 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   /** Same clearance from every stand lip to the wood table edge. */
   const seatTableGap = { xs: 0.5, sm: 1.25 };
   /** Phones: corner chips; sm+ keeps wooden stands. */
-  const useChips = immersive || compact || hideOtherHands;
+  const handsHidden = !immersive && hideOtherHands;
+  const useChips = immersive || compact || handsHidden;
   const resultMute = immersive ? "#efe1bf" : "text.secondary";
   const resultTitle = immersive ? "#fff6dc" : "primary.dark";
   const resultPoints = immersive ? "#f6d18b" : "secondary.main";
@@ -954,7 +939,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   >
                     <PlayChain
                       presentation={immersive ? {
-                        racks: hideOtherHands || peekTable ? null : {
+                        racks: handsHidden || peekTable ? null : {
                           top: seatByPosition.top?.hand.length ?? 0,
                           left: seatByPosition.left?.hand.length ?? 0,
                           right: seatByPosition.right?.hand.length ?? 0,
@@ -964,7 +949,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                       chain={game.chain}
                       openingTileId={game.openingTileId}
                       highlightSide={highlightSide}
-                      dropEnabled={humanTurn && !rearrangeMode}
+                      dropEnabled={humanTurn}
                       onDropSide={handleDropSide}
                       onTapSide={(side) => {
                         if (!selectedId) return;
@@ -1068,36 +1053,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
 
                   <AnimatePresence>
                     {game.phase === "finished" && peekTable && leftoverCorners}
-                    {game.phase === "finished" && peekTable && (
-                      <Button
-                        size="small"
-                        variant="contained"
-                        color="inherit"
-                        startIcon={<ArrowBack sx={{ fontSize: 18 }} />}
-                        onPointerDown={tapFeedback}
-                        onClick={() => setPeekTable(false)}
-                        sx={{
-                          ...pressableSx,
-                          position: "absolute",
-                          zIndex: 7,
-                          pointerEvents: "auto",
-                          ...(immersive && narrowWidth
-                            ? { top: 10, left: 10 }
-                            : { top: 8, right: 8 }),
-                          color: "#1A120C",
-                          backgroundColor: "#FDF8EE",
-                          fontWeight: 800,
-                          boxShadow: `0 6px 16px ${alpha("#000", 0.28)}`,
-                          "&&:hover": {
-                            color: "#1A120C",
-                            backgroundColor: "#E5D5BA",
-                          },
-                        }}
-                      >
-                        {t("playSeeTableBack")}
-                      </Button>
-                    )}
-
                     {game.phase === "finished" && !peekTable && !(immersive && (pendingFlight || flight)) && (
                       <motion.div
                         initial={{ opacity: 0 }}
@@ -1349,6 +1304,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                       borderTop: "1px solid #966534",
                       borderRadius: 0, mt: 0,
                     }),
+                    ...(peekTable && { pointerEvents: "auto" }),
                   }}
                 >
                   <Box
@@ -1359,7 +1315,32 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                       justifyContent: "flex-start",
                     }}
                   >
-                    {immersive && !passFlash && turnActive && (
+                    {peekTable ? (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="inherit"
+                        startIcon={<ArrowBack sx={{ fontSize: 16 }} />}
+                        onPointerDown={tapFeedback}
+                        onClick={() => setPeekTable(false)}
+                        sx={{
+                          ...pressableSx,
+                          pointerEvents: "auto",
+                          minHeight: actionHeight,
+                          px: compact ? 0.75 : 1.25,
+                          color: "#1A120C",
+                          backgroundColor: "#FDF8EE",
+                          fontWeight: 800,
+                          fontSize: compact ? 11 : 13,
+                          "&&:hover": {
+                            color: "#1A120C",
+                            backgroundColor: "#E5D5BA",
+                          },
+                        }}
+                      >
+                        {t("playSeeTableBack")}
+                      </Button>
+                    ) : immersive && !passFlash && turnActive ? (
                       <Typography
                         role="status"
                         noWrap
@@ -1367,7 +1348,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                       >
                         {game.turn === 0 ? t("playYourTurn") : t("playTurnOf", { name: t(game.seats[game.turn].name) })}
                       </Typography>
-                    )}
+                    ) : null}
                     {passFlash &&
                       game.phase === "playing" &&
                       !match.gameOver &&
@@ -1473,47 +1454,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                       <SortOutlined sx={{ fontSize: actionIconSize }} />
                     </IconButton>
                     </span>
-                    </Tooltip>
-                    <Tooltip
-                      title={
-                        rearrangeMode
-                          ? t("playRearrangeOn")
-                          : t("playRearrangeOff")
-                      }
-                    >
-                    <IconButton
-                      size="small"
-                      aria-label={
-                        rearrangeMode
-                          ? t("playRearrangeOn")
-                          : t("playRearrangeOff")
-                      }
-                      aria-pressed={rearrangeMode}
-                      onPointerDown={tapFeedback}
-                      onClick={toggleRearrangeMode}
-                      sx={{
-                        ...pressableSx,
-                        ...actionIconSx,
-                        color: rearrangeMode
-                          ? "#1A120C"
-                          : alpha("#FBF5E9", 0.92),
-                        backgroundColor: rearrangeMode
-                          ? "#E8A04A"
-                          : alpha("#FBF5E9", 0.14),
-                        border: `1px solid ${
-                          rearrangeMode
-                            ? "#C8842E"
-                            : alpha("#FBF5E9", 0.42)
-                        }`,
-                        "&:hover": {
-                          backgroundColor: rearrangeMode
-                            ? "#F0B25E"
-                            : alpha("#FBF5E9", 0.22),
-                        },
-                      }}
-                    >
-                      <SwapHorizOutlined sx={{ fontSize: actionIconSize }} />
-                    </IconButton>
                     </Tooltip>
                     <Button
                       size="small"
@@ -1658,14 +1598,12 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                 hand={game.seats[0].hand}
                 legal={legal}
                 selectedId={selectedId}
-                disabled={!humanTurn || rearrangeMode}
+                disabled={!humanTurn}
                 onSelect={handleSelectTile}
                 onArm={handleArmTile}
                 onDropSide={handleDropSide}
                 compact={compact}
-                rearrange={rearrangeMode}
                 onReorder={handleReorderHand}
-                onFlip={handleFlipHandTile}
                 handSlots={setConfig(game.setId).tilesPerHand}
               />
             </Box>
@@ -1754,7 +1692,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
             : null
         }
         wideTable={
-          compact
+          immersive || compact
             ? null
             : {
                 hideOtherHands,
