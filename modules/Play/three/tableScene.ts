@@ -127,11 +127,35 @@ export function createTable(renderer: WebGLRenderer, view: TableView) {
     }
   }
 
+  const slides: {
+    object: Group;
+    fromPos: Vector3;
+    toPos: Vector3;
+    fromScale: number;
+    toScale: number;
+    fromRot: number;
+    toRot: number;
+  }[] = [];
+  let slideStart = 0;
+
   function place(tiles: LaidTile[], counts: RackCounts, flyingId: string | null) {
+    const previous = new Map<string, { pos: Vector3; scale: number; rot: number }>();
+    for (const child of pieces.children) {
+      const id = child.userData.tileId as string | undefined;
+      if (!id) continue;
+      previous.set(id, {
+        pos: child.position.clone(),
+        scale: child.scale.x,
+        rot: child.rotation.z,
+      });
+    }
     pieces.clear();
+    slides.length = 0;
     rack(counts.top, 0, outerH, outerW);
     rack(counts.left, Math.PI / 2, outerW, outerH);
     rack(counts.right, -Math.PI / 2, outerW, outerH);
+    const reduce = typeof window !== "undefined"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let flying: Group | undefined;
     for (const laid of tiles) {
       const { faceA, faceB, orientation, x, y, width: w, height: h } = laid;
@@ -143,16 +167,55 @@ export function createTable(renderer: WebGLRenderer, view: TableView) {
       }
       const size = Math.min(w, h);
       const piece = domino(pieces, size, detail);
+      piece.userData.tileId = laid.tile.id;
       piece.position.set(
         x + (w - view.boardW) / 2, (view.boardH - h) / 2 - y, size * TILE_DEPTH / 2
       );
       piece.rotation.z = orientation === "horizontal" ? Math.PI / 2 : 0;
+      const prior = previous.get(laid.tile.id);
+      if (prior && laid.tile.id !== flyingId && !reduce) {
+        const toPos = piece.position.clone();
+        const toScale = piece.scale.x;
+        const toRot = piece.rotation.z;
+        const moved = prior.pos.distanceTo(toPos) > 0.4
+          || Math.abs(prior.scale - toScale) > 0.4
+          || Math.abs(prior.rot - toRot) > 0.02;
+        if (moved) {
+          piece.position.copy(prior.pos);
+          piece.scale.setScalar(prior.scale);
+          piece.rotation.z = prior.rot;
+          slides.push({
+            object: piece,
+            fromPos: prior.pos,
+            toPos,
+            fromScale: prior.scale,
+            toScale,
+            fromRot: prior.rot,
+            toRot,
+          });
+        }
+      }
       if (laid.tile.id === flyingId) {
         flying = piece;
         piece.visible = false;
       }
     }
+    if (slides.length) slideStart = performance.now();
     return flying;
+  }
+
+  function tick(now: number) {
+    if (!slides.length) return false;
+    const t = Math.min(1, Math.max(0, now - slideStart) / 420);
+    const eased = 1 - (1 - t) ** 3;
+    for (const slide of slides) {
+      slide.object.position.lerpVectors(slide.fromPos, slide.toPos, eased);
+      const scale = slide.fromScale + (slide.toScale - slide.fromScale) * eased;
+      slide.object.scale.setScalar(scale);
+      slide.object.rotation.z = slide.fromRot + (slide.toRot - slide.fromRot) * eased;
+    }
+    if (t >= 1) slides.length = 0;
+    return slides.length > 0;
   }
 
   function flightPath(piece: Group, from: { x: number; y: number }, slam: boolean) {
@@ -182,7 +245,7 @@ export function createTable(renderer: WebGLRenderer, view: TableView) {
   }
 
   return {
-    place, flightPath, setPose,
+    place, flightPath, setPose, tick,
     render: () => renderer.render(scene, camera),
     dispose() {
       key.shadow.dispose();

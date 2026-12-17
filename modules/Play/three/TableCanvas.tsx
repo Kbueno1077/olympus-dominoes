@@ -94,29 +94,39 @@ export default function TableCanvas({
           if (fits(canvas.current)) onStatus("ready");
         });
       }
-      if (!flight) return;
-      if (!piece || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        onComplete();
-        return;
-      }
-      const move = scene.flightPath(piece, flight.from, slam);
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const activeFlight = flight && piece && !reduce ? flight : null;
+      if (flight && !activeFlight) onComplete();
+      if (!activeFlight && !scene.tick(performance.now())) return;
+      const move = activeFlight && piece
+        ? scene.flightPath(piece, activeFlight.from, slam)
+        : null;
       const duration = slam ? Math.max(760, durationMs * 1.35) : Math.max(1, durationMs);
       let impacted = false;
+      let landed = false;
       const start = performance.now();
       const animate = (now: number) => {
-        const progress = Math.min(1, Math.max(0, now - start) / duration);
-        move(progress);
-        scene.render();
-        if (slam && !impacted && progress >= SLAM_IMPACT) {
-          impacted = true;
-          onImpact();
-          canvas.current?.animate?.(
-            { transform: ["translateY(0)", "translateY(5px)", "translateY(-3px)", "translateY(1px)", "translateY(0)"] },
-            { duration: 160, easing: "ease-out" }
-          );
+        const sliding = scene.tick(now);
+        let flying = false;
+        if (move) {
+          const progress = Math.min(1, Math.max(0, now - start) / duration);
+          move(progress);
+          if (slam && !impacted && progress >= SLAM_IMPACT) {
+            impacted = true;
+            onImpact();
+            canvas.current?.animate?.(
+              { transform: ["translateY(0)", "translateY(5px)", "translateY(-3px)", "translateY(1px)", "translateY(0)"] },
+              { duration: 160, easing: "ease-out" }
+            );
+          }
+          flying = progress < 1;
+          if (!flying && !landed) {
+            landed = true;
+            onComplete();
+          }
         }
-        if (progress < 1) frame = requestAnimationFrame(animate);
-        else onComplete();
+        scene.render();
+        if (sliding || flying) frame = requestAnimationFrame(animate);
       };
       frame = requestAnimationFrame(animate);
     } catch {
