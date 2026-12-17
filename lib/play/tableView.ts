@@ -86,12 +86,14 @@ export function layoutTableChain(
   view: TableView,
   chain: PlacedTile[],
   prefs: LayoutPrefs,
-  openingTileId: string | null
+  openingTileId: string | null,
+  /** 1 on a wide screen. Narrow phones start the train at 60% of that size. */
+  faceScale = 1
 ): { layout: ChainLayout; face: number } {
   const { boardW, boardH } = view;
   const areaLimit = Math.sqrt(boardW * boardH / Math.max(60, chain.length * 5));
   // Played bones are 15% under the largest size that still fits the train.
-  const preferred = Math.floor(Math.min(54, boardW / 7, boardH / 7, areaLimit) * 0.85);
+  const preferred = Math.floor(Math.min(54, boardW / 7, boardH / 7, areaLimit) * 0.85 * faceScale);
   const direction: LayoutPrefs = boardH > boardW && !prefs.dirById[openingTileId ?? ""]
     ? { ...prefs, startDir: "S" }
     : prefs;
@@ -118,5 +120,5 @@ export function layoutTableChain(
     if (!crowded) return { layout, face };
   }
   // A manual pivot can point back into the chain at every scale.
-  return layoutTableChain(view, chain, DEFAULT_LAYOUT_PREFS, openingTileId);
+  return layoutTableChain(view, chain, DEFAULT_LAYOUT_PREFS, openingTileId, faceScale);
 }

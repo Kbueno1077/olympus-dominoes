@@ -48,6 +48,8 @@ type Props = {
    * - default: desktop
    */
   tileScale?: "default" | "portrait" | "landscape";
+  /** Starting size of 3D tiles already on the table. Narrow phones use 0.6. */
+  playedFaceScale?: number;
 };
 
 /**
@@ -65,6 +67,7 @@ export default function PlayChain({
   activeSides = [],
   flyingTileId = null,
   tileScale = "default",
+  playedFaceScale = 1,
 }: Props) {
   const { t } = useTranslation();
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -164,9 +167,9 @@ export default function PlayChain({
   }
   const { layout, face } = useMemo(
     () => view
-      ? layoutTableChain(view, chain, prefs, openingTileId)
+      ? layoutTableChain(view, chain, prefs, openingTileId, playedFaceScale)
       : { layout: layoutChain(chain, boardW, boardH, flatFace, 2, prefs, openingTileId), face: flatFace },
-    [view, chain, boardW, boardH, flatFace, prefs, openingTileId]
+    [view, chain, boardW, boardH, flatFace, playedFaceScale, prefs, openingTileId]
   );
   const dropAnchorSize = view
     ? Math.max(32, Math.round(face * 1.25))

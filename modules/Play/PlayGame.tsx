@@ -954,6 +954,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                         pendingFlight?.tileId ?? flight?.tileId ?? null
                       }
                       tileScale={tileScale}
+                      playedFaceScale={immersive && narrowWidth ? 0.6 : 1}
                     />
                   </Box>
 
