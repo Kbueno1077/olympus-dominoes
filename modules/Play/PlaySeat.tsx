@@ -9,8 +9,11 @@ import { alpha } from "@mui/material/styles";
 type SeatPosition = "top" | "left" | "right" | "bottom";
 
 type Props = {
+  immersive?: boolean;
   seat: Seat;
   isTurn: boolean;
+  /** This seat just passed. The name grows and turns red, the same way a turn grows it. */
+  passed?: boolean;
   position: SeatPosition;
   /** Mobile stand densify (desktop unused when variant=chip). */
   compact?: boolean;
@@ -60,13 +63,16 @@ function SeatLabel({
   name,
   tint,
   isTurn,
+  passed,
   compact,
 }: {
   name: string;
   tint: string;
   isTurn: boolean;
+  passed: boolean;
   compact?: boolean;
 }) {
+  const dot = passed ? "#A63328" : tint;
   return (
     <Stack
       direction="row"
@@ -80,13 +86,15 @@ function SeatLabel({
           width: compact ? 5 : 6,
           height: compact ? 5 : 6,
           borderRadius: "50%",
-          backgroundColor: tint,
+          backgroundColor: dot,
           flexShrink: 0,
           // Fixed ring — color only changes, no layout shift.
-          boxShadow: isTurn
+          boxShadow: isTurn && !passed
             ? `0 0 0 2px ${alpha(tint, 0.85)}, 0 0 6px ${alpha(tint, 0.55)}`
-            : `0 0 0 2px transparent`,
-          animation: isTurn ? "seatTurnPulse 1.4s ease-in-out infinite" : "none",
+            : passed
+              ? `0 0 0 2px ${alpha("#F4C7C2", 0.85)}`
+              : `0 0 0 2px transparent`,
+          animation: isTurn && !passed ? "seatTurnPulse 1.4s ease-in-out infinite" : "none",
           "@keyframes seatTurnPulse": {
             "0%, 100%": { opacity: 1 },
             "50%": { opacity: 0.55 },
@@ -97,7 +105,7 @@ function SeatLabel({
         sx={{
           fontWeight: 700,
           fontSize: compact ? 9 : 12,
-          color: alpha("#241D14", 0.92),
+          color: passed ? "#82241B" : alpha("#241D14", 0.92),
           lineHeight: 1,
           whiteSpace: "nowrap",
           maxWidth: compact ? 52 : "none",
@@ -157,8 +165,10 @@ function chipInitials(name: string): string {
 }
 
 export default function PlaySeat({
+  immersive = false,
   seat,
   isTurn,
+  passed = false,
   position,
   compact = false,
   variant = "stand",
@@ -168,7 +178,8 @@ export default function PlaySeat({
   const tint = TEAM_TINT[seat.team] ?? TEAM_TINT[1];
   const tiles = seat.hand.length;
   const displayName = t(seat.name);
-  const chipLabel = isTurn ? displayName : chipInitials(displayName);
+  const emphasized = isTurn || passed;
+  const chipLabel = emphasized ? displayName : chipInitials(displayName);
 
   if (variant === "chip") {
     return (
@@ -176,28 +187,46 @@ export default function PlaySeat({
         ref={anchorRef}
         direction="row"
         alignItems="center"
-        spacing={isTurn ? 0.5 : 0.35}
+          spacing={emphasized ? 0.5 : 0.35}
         role="status"
-        aria-label={`${displayName}, ${t("playTilesRemaining", { n: tiles })}${isTurn ? ", turn" : ""}`}
+        aria-label={`${displayName}, ${t("playTilesRemaining", { n: tiles })}${passed ? `, ${t("playPass")}` : isTurn ? ", turn" : ""}`}
         sx={{
           boxSizing: "border-box",
-          width: isTurn ? 96 : "auto",
-          minWidth: isTurn ? undefined : 48,
-          maxWidth: isTurn ? 102 : 64,
-          height: isTurn ? 26 : 22,
-          px: isTurn ? 0.75 : 0.5,
+          width: emphasized ? 96 : "auto",
+          minWidth: emphasized ? undefined : 48,
+          maxWidth: emphasized ? 102 : 64,
+          height: emphasized ? 26 : 22,
+          px: emphasized ? 0.75 : 0.5,
           py: 0,
           borderRadius: chipBorderRadius(position),
           justifyContent: "flex-start",
-          backgroundColor: alpha("#FBF5E9", isTurn ? 0.98 : 0.72),
-          border: `${isTurn ? 1.5 : 1}px solid ${alpha(
-            tint,
-            isTurn ? 0.95 : 0.22
-          )}`,
-          boxShadow: isTurn
-            ? `0 0 0 2px ${alpha(tint, 0.45)}, 0 2px 8px ${alpha("#000", 0.22)}`
-            : "none",
-          opacity: isTurn ? 1 : 0.5,
+          backgroundColor: passed
+            ? alpha("#C77465", 0.55)
+            : alpha("#FBF5E9", isTurn ? 0.98 : 0.72),
+          border: `${emphasized ? 1.5 : 1}px solid ${
+            passed ? "#A63328" : alpha(tint, isTurn ? 0.95 : 0.22)
+          }`,
+          boxShadow: passed
+            ? `0 0 0 2px ${alpha("#A63328", 0.45)}, 0 2px 8px ${alpha("#000", 0.22)}`
+            : isTurn
+              ? `0 0 0 2px ${alpha(tint, 0.45)}, 0 2px 8px ${alpha("#000", 0.22)}`
+              : "none",
+          opacity: emphasized ? 1 : 0.5,
+          ...(immersive && {
+            width: "auto", maxWidth: 112, px: 1.2, height: 26,
+            opacity: 1,
+            backgroundColor: passed ? "#8a4036" : isTurn ? "#f2c47b" : "#18211c",
+            border: `1px solid ${passed ? "#e07a6a" : "#b89251"}`,
+            boxShadow: passed
+              ? "0 0 14px #e07a6a99"
+              : isTurn
+                ? "0 0 14px #f6b85088"
+                : "0 3px 6px #0005",
+            "& .MuiTypography-root": {
+              color: passed ? "#fff6f4" : isTurn ? "#241d14" : "#fff1d4",
+              fontSize: 12,
+            },
+          }),
           transition:
             "width 160ms ease, max-width 160ms ease, height 160ms ease, box-shadow 160ms ease, border-color 160ms ease, opacity 160ms ease, background-color 160ms ease, padding 160ms ease",
         }}
@@ -205,28 +234,28 @@ export default function PlaySeat({
         <Typography
           sx={{
             fontWeight: 800,
-            fontSize: isTurn ? 11 : 10,
-            letterSpacing: isTurn ? 0 : "0.02em",
-            color: alpha("#241D14", isTurn ? 0.95 : 0.8),
+            fontSize: emphasized ? 11 : 10,
+            letterSpacing: emphasized ? 0 : "0.02em",
+            color: passed ? "#82241B" : alpha("#241D14", isTurn ? 0.95 : 0.8),
             lineHeight: 1,
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",
-            flex: isTurn ? 1 : "0 1 auto",
+            flex: emphasized ? 1 : "0 1 auto",
             minWidth: 0,
           }}
         >
-          {chipLabel}
+          {immersive ? displayName : chipLabel}
         </Typography>
         <Typography
           sx={{
             fontWeight: 800,
-            fontSize: isTurn ? 11 : 9,
+            fontSize: emphasized ? 11 : 9,
             fontVariantNumeric: "tabular-nums",
-            color: alpha("#241D14", isTurn ? 0.55 : 0.45),
+            color: passed ? "#A63328" : alpha("#241D14", isTurn ? 0.55 : 0.45),
             lineHeight: 1,
             flexShrink: 0,
-            minWidth: isTurn ? 14 : 10,
+            minWidth: emphasized ? 14 : 10,
             textAlign: "right",
           }}
         >
@@ -274,21 +303,27 @@ export default function PlaySeat({
   const trayPadY = compact ? 0.4 : 0.6;
 
   const wood = {
-    background:
-      "linear-gradient(165deg, #9A7350 0%, #7A5638 42%, #5C4028 100%)",
+    background: passed
+      ? "#8A4036"
+      : "linear-gradient(165deg, #9A7350 0%, #7A5638 42%, #5C4028 100%)",
     boxShadow: `0 2px 8px -3px ${alpha("#000", 0.45)}, inset 0 1px 0 ${alpha("#FBF5E9", 0.2)}`,
+    transition: "background-color 160ms ease, background 160ms ease",
   } as const;
 
   const tray = {
-    backgroundColor: alpha("#FBF5E9", isTurn ? 0.97 : 0.9),
-    border: `${compact ? 1 : 1.5}px solid ${alpha(
-      tint,
-      isTurn ? 0.9 : 0.28
-    )}`,
+    backgroundColor: passed
+      ? alpha("#F4C7C2", 0.35)
+      : alpha("#FBF5E9", isTurn ? 0.97 : 0.9),
+    border: `${compact ? 1 : 1.5}px solid ${
+      passed ? "#A63328" : alpha(tint, isTurn ? 0.9 : 0.28)
+    }`,
     // Always reserve outer ring so turn highlight doesn't shift size.
-    boxShadow: isTurn
-      ? `0 0 0 1.5px ${alpha(tint, 0.35)}`
-      : `0 0 0 1.5px transparent`,
+    boxShadow: passed
+      ? `0 0 0 1.5px ${alpha("#A63328", 0.45)}`
+      : isTurn
+        ? `0 0 0 1.5px ${alpha(tint, 0.35)}`
+        : `0 0 0 1.5px transparent`,
+    transition: "background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease",
   } as const;
 
   const lipSx =
@@ -377,6 +412,7 @@ export default function PlaySeat({
             name={displayName}
             tint={tint}
             isTurn={isTurn}
+            passed={passed}
             compact
           />
           <Stack
@@ -398,7 +434,7 @@ export default function PlaySeat({
             sx={{
               fontSize: compact ? 9 : 11,
               fontWeight: 800,
-              color: alpha("#241D14", 0.55),
+              color: passed ? "#A63328" : alpha("#241D14", 0.55),
               fontVariantNumeric: "tabular-nums",
               lineHeight: 1,
             }}
@@ -449,6 +485,7 @@ export default function PlaySeat({
           name={displayName}
           tint={tint}
           isTurn={isTurn}
+          passed={passed}
           compact
         />
         <Stack
@@ -470,7 +507,7 @@ export default function PlaySeat({
           sx={{
             fontSize: compact ? 9 : 11,
             fontWeight: 800,
-            color: alpha("#241D14", 0.55),
+            color: passed ? "#A63328" : alpha("#241D14", 0.55),
             fontVariantNumeric: "tabular-nums",
             lineHeight: 1,
           }}

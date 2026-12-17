@@ -25,8 +25,16 @@ export const frostBackdropSx = {
   WebkitBackdropFilter: "blur(28px)",
 };
 
-export function FrostBackdrop() {
-  return <Box aria-hidden sx={frostBackdropSx} />;
+export function FrostBackdrop({ wood = false }) {
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        ...frostBackdropSx,
+        ...(wood && { backgroundColor: "rgb(28 17 14 / 0.92)" }),
+      }}
+    />
+  );
 }
 
 /** Paper-colored blocks over a blur. Opacity eases, with no hard cutoff. */

@@ -19,6 +19,7 @@ import PixelVeil, { FrostBackdrop } from "@/components/PixelVeil";
 import { chromeReadabilitySx } from "@/modules/Analytics/dashboardChrome";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const HEADER_PX = 64;
@@ -30,6 +31,8 @@ const APP_ICON_SRC = "/app-icon.png";
  */
 export default function Header() {
   const theme = useTheme();
+  const pathname = usePathname();
+  const wood = pathname === "/play/3d";
   const { t } = useTranslation();
   const [isScrolled, setIsScrolled] = useState(false);
   const dataDrawerOpen = useMatchStore((s) => s.statsDataDrawerOpen);
@@ -82,7 +85,7 @@ export default function Header() {
         viewTransitionName: "site-header",
       }}
     >
-      <FrostBackdrop />
+      <FrostBackdrop wood={wood} />
       <PixelVeil />
       <Container
         maxWidth={false}
@@ -158,7 +161,7 @@ export default function Header() {
                       fontSize: { xs: 16, sm: 22 },
                       lineHeight: 1.1,
                       letterSpacing: "-0.01em",
-                      color: "primary.dark",
+                      color: wood ? "#fff6dc" : "primary.dark",
                     }}
                   >
                     Olympus Dominoes
@@ -177,22 +180,22 @@ export default function Header() {
               flexWrap: "nowrap",
             }}
           >
-            <NavMenu />
+            <NavMenu wood={wood} />
             <IconButton
               size="small"
               color="inherit"
               aria-label={t("statsManageData")}
               onClick={() => setDataDrawerOpen(true)}
               sx={{
-                color: "text.primary",
-                backgroundColor: "#FDFAF4",
+                color: wood ? "#fff6dc" : "text.primary",
+                backgroundColor: wood ? "#2a1a14" : "#FDFAF4",
                 border: "1px solid",
-                borderColor: "rgba(61, 52, 39, 0.32)",
+                borderColor: wood ? "#c49655" : "rgba(61, 52, 39, 0.32)",
                 borderRadius: 1.5,
                 "&:hover": {
-                  backgroundColor: "#E5D5BA",
-                  color: "#241D14",
-                  borderColor: "rgba(61, 52, 39, 0.32)",
+                  backgroundColor: wood ? "#3b241c" : "#E5D5BA",
+                  color: wood ? "#fff6dc" : "#241D14",
+                  borderColor: wood ? "#e8c27a" : "rgba(61, 52, 39, 0.32)",
                 },
               }}
             >

@@ -7,11 +7,19 @@ import {
   prefsAfterRotate,
   type LayoutPrefs,
 } from "@/lib/play/layoutChain";
+import { layoutTableChain, LEVEL, tableView, TILE_DEPTH } from "@/lib/play/tableView";
 import type { ChainSide, PlacedTile } from "@/lib/play/types";
 import { useTranslation } from "@/i18n/useTranslation";
-import { Box, Typography } from "@mui/material";
+import PlayTileFlight from "./PlayTileFlight";
+import type { SceneStatus, TablePresentation } from "./three/TableCanvas";
+import TableCorners from "./three/TableCorners";
+import CameraswitchOutlined from "@mui/icons-material/CameraswitchOutlined";
+import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
+
+const TableCanvas = dynamic(() => import("./three/TableCanvas"), { ssr: false });
 
 export const TEAM_TINT: Record<number, string> = {
   1: "#1F6B58",
@@ -21,6 +29,7 @@ export const TEAM_TINT: Record<number, string> = {
 };
 
 type Props = {
+  presentation?: TablePresentation;
   chain: PlacedTile[];
   openingTileId?: string | null;
   highlightSide?: ChainSide | null;
@@ -46,6 +55,7 @@ type Props = {
  * Tap a tile to pivot that arm 90° — no free dragging.
  */
 export default function PlayChain({
+  presentation,
   chain,
   openingTileId = null,
   highlightSide = null,
@@ -58,7 +68,19 @@ export default function PlayChain({
 }: Props) {
   const { t } = useTranslation();
   const boardRef = useRef<HTMLDivElement | null>(null);
-  const [boardSize, setBoardSize] = useState({ w: 420, h: 420 });
+  const [boardSize, setBoardSize] = useState({ w: 0, h: 0 });
+  const [settled, setSettled] = useState(false);
+  const [status, setStatus] = useState<SceneStatus>("loading");
+  const [overhead, setOverhead] = useState(false);
+  const [tilt, setTilt] = useState(LEVEL);
+  const measured = boardSize.w > 1 && boardSize.h > 1;
+  const showScene = !!presentation && status !== "fallback" && measured && (settled || status === "ready");
+  const showRacks = !!presentation?.racks;
+  const view = useMemo(
+    () => showScene ? tableView(boardSize.w, boardSize.h, overhead, showRacks) : null,
+    [boardSize, overhead, showScene, showRacks]
+  );
+  const pose = useMemo(() => view?.pose(tilt), [view, tilt]);
   const [prefs, setPrefs] = useState<LayoutPrefs>(DEFAULT_LAYOUT_PREFS);
   const [flashId, setFlashId] = useState<string | null>(null);
   const openingKey = openingTileId ?? "";
@@ -88,55 +110,74 @@ export default function PlayChain({
     });
   }, [chain]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = boardRef.current;
     if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      const rect = entries[0]?.contentRect;
-      const w = Math.max(1, Math.floor(rect?.width ?? 420));
-      const h = Math.max(1, Math.floor(rect?.height ?? 420));
-      setBoardSize((prev) =>
-        prev.w === w && prev.h === h ? prev : { w, h }
-      );
-    });
+    let frame = 0;
+    let hold = { w: 0, h: 0 };
+    const measure = () => {
+      const w = Math.floor(el.clientWidth);
+      const h = Math.floor(el.clientHeight);
+      if (w < 2 || h < 2) return;
+      setBoardSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      if (hold.w === w && hold.h === h) return;
+      hold = { w, h };
+      setSettled(false);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (Math.floor(el.clientWidth) === w && Math.floor(el.clientHeight) === h) {
+          setSettled(true);
+        }
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   }, []);
 
-  const { w: boardW, h: boardH } = boardSize;
+  const boardW = measured ? boardSize.w : 420;
+  const boardH = measured ? boardSize.h : 420;
   const short = Math.min(boardW, boardH);
   const base = Math.floor(short / 10);
-  let face: number;
+  let flatFace: number;
   switch (tileScale) {
     case "portrait":
       // ~37% smaller than original (~10% under the prior portrait size).
-      face = Math.max(14, Math.min(23, Math.floor(base * 0.63)));
+      flatFace = Math.max(14, Math.min(23, Math.floor(base * 0.63)));
       break;
     case "landscape":
       // Original sizing (before the 50% cut).
-      face = Math.max(22, Math.min(36, base));
+      flatFace = Math.max(22, Math.min(36, base));
       break;
     case "default":
-      face = Math.max(20, Math.min(36, base));
+      flatFace = Math.max(20, Math.min(36, base));
       break;
     default: {
       const _exhaustive: never = tileScale;
-      face = _exhaustive;
+      flatFace = _exhaustive;
       break;
     }
   }
-  // Mobile L/R targets are oversized for touch; shrink 30% so they don't dominate.
-  const dropAnchorSize = Math.round(
-    face * (tileScale === "default" ? 1.5 : 2.05 * 0.7)
+  const { layout, face } = useMemo(
+    () => view
+      ? layoutTableChain(view, chain, prefs, openingTileId)
+      : { layout: layoutChain(chain, boardW, boardH, flatFace, 2, prefs, openingTileId), face: flatFace },
+    [view, chain, boardW, boardH, flatFace, prefs, openingTileId]
   );
+  const dropAnchorSize = view
+    ? Math.max(32, Math.round(face * 1.25))
+    : Math.round(face * (tileScale === "default" ? 1.5 : 2.05 * 0.7));
   const openingIndex = Math.max(
     0,
     openingTileId ? chain.findIndex((t) => t.id === openingTileId) : 0
   );
-  const layout = useMemo(
-    () => layoutChain(chain, boardW, boardH, face, 2, prefs, openingTileId),
-    [chain, boardW, boardH, face, prefs, openingTileId]
-  );
+  const leftAnchor = pose?.project(layout.leftAnchor, face * TILE_DEPTH) ?? layout.leftAnchor;
+  const rightAnchor = pose?.project(layout.rightAnchor, face * TILE_DEPTH) ?? layout.rightAnchor;
+  const cameraLabel = t(overhead ? "playSeated" : "playOverhead");
 
   const rotateAt = (index: number) => {
     const laid = layout.tiles[index];
@@ -166,10 +207,92 @@ export default function PlayChain({
         height: "100%",
         borderRadius: 1.5,
         overflow: "hidden",
+        ...(presentation && {
+          background: "radial-gradient(ellipse, #512f1c, #1c110e 78%)",
+        }),
       }}
     >
-      {chain.length === 0 ? (
+      {view && pose && presentation && (
+        <TableCanvas
+          {...presentation}
+          view={view}
+          pose={pose}
+          tiles={layout.tiles}
+          flyingId={flyingTileId}
+          onStatus={setStatus}
+        />
+      )}
+      {presentation?.flight && status === "fallback" && (
+        <PlayTileFlight
+          flight={presentation.flight}
+          durationMs={presentation.durationMs}
+          onComplete={presentation.onComplete}
+        />
+      )}
+      {presentation && status === "loading" && (
         <Box
+          role="status"
+          aria-live="polite"
+          sx={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 8,
+            display: "grid",
+            placeItems: "center",
+            pointerEvents: "auto",
+            background: "radial-gradient(ellipse, #3b241c, #1c110e 72%)",
+          }}
+        >
+          <Box sx={{ display: "grid", justifyItems: "center", gap: 1.5 }}>
+            <Box
+              aria-hidden
+              sx={{
+                width: 36,
+                height: 36,
+                borderRadius: "50%",
+                border: "3px solid #8a6238",
+                borderTopColor: "#e8c27a",
+                animation: "play3dSpin 0.8s linear infinite",
+                "@keyframes play3dSpin": { to: { transform: "rotate(360deg)" } },
+              }}
+            />
+            <Typography sx={{ color: "#efe1bf", fontSize: 13, fontWeight: 700 }}>
+              {t("play3DLoading")}
+            </Typography>
+          </Box>
+        </Box>
+      )}
+      {status === "fallback" && (
+        <Typography role="status" sx={{ position: "absolute", bottom: 3, left: 8, fontSize: 11, color: "#fff" }}>
+          {t("play3DFallback")}
+        </Typography>
+      )}
+      {status === "ready" && pose && (
+        <TableCorners pose={pose} tilt={tilt} onTilt={setTilt} />
+      )}
+      {status === "ready" && (
+        <Tooltip title={cameraLabel}>
+          <IconButton
+            aria-label={cameraLabel}
+            onClick={() => {
+              setTilt(LEVEL);
+              setOverhead((v) => !v);
+            }}
+            disabled={!!flyingTileId}
+            sx={{
+              position: "absolute", right: "18%", top: 6, zIndex: 4,
+              color: "#ffe9b8", bgcolor: "#132723", border: "1px solid #b89251",
+              "&:hover": { bgcolor: "#225248" },
+            }}
+          >
+            <CameraswitchOutlined fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
+      {presentation && status === "loading" ? null : chain.length === 0 ? (
+        <Box
+          component="button"
+          type="button"
           data-drop-side="right"
           onDragOver={(event: DragEvent) => {
             if (!dropEnabled) return;
@@ -227,12 +350,14 @@ export default function PlayChain({
                   b: laid.faceB,
                 })}
                 onClick={() => rotateAt(index)}
-                sx={{
-                  position: "absolute",
+                style={pose?.hitArea(laid) ?? {
                   left: Math.round(laid.x),
                   top: Math.round(laid.y),
                   width: laid.width,
                   height: laid.height,
+                }}
+                sx={{
+                  position: "absolute",
                   display: "grid",
                   placeItems: "center",
                   p: 0,
@@ -255,22 +380,25 @@ export default function PlayChain({
                   },
                 }}
               >
-                <DominoTile
-                  top={laid.faceA}
-                  bottom={laid.faceB}
-                  size={face}
-                  orientation={laid.orientation}
-                  highContrast
-                />
+                {(!presentation || status === "fallback") && (
+                  <DominoTile
+                    top={laid.faceA}
+                    bottom={laid.faceB}
+                    size={face}
+                    orientation={laid.orientation}
+                    highContrast
+                  />
+                )}
               </Box>
             );
           })}
 
           <DropAnchor
-            x={layout.leftAnchor.x}
-            y={layout.leftAnchor.y}
+            x={leftAnchor.x}
+            y={leftAnchor.y}
             side="left"
             label="L"
+            immersive={!!view}
             active={
               highlightSide === "left" || activeSides.includes("left")
             }
@@ -288,10 +416,11 @@ export default function PlayChain({
             }
           />
           <DropAnchor
-            x={layout.rightAnchor.x}
-            y={layout.rightAnchor.y}
+            x={rightAnchor.x}
+            y={rightAnchor.y}
             side="right"
             label="R"
+            immersive={!!view}
             active={
               highlightSide === "right" || activeSides.includes("right")
             }
@@ -315,6 +444,7 @@ export default function PlayChain({
 }
 
 function DropAnchor({
+  immersive,
   x,
   y,
   side,
@@ -326,6 +456,7 @@ function DropAnchor({
   onTap,
   size = 28,
 }: {
+  immersive: boolean;
   x: number;
   y: number;
   side: ChainSide;
@@ -344,6 +475,7 @@ function DropAnchor({
       component={tapable ? "button" : "div"}
       type={tapable ? "button" : undefined}
       data-drop-side={side}
+      style={{ left: Math.round(x), top: Math.round(y) }}
       onClick={
         tapable
           ? (e: MouseEvent) => {
@@ -363,8 +495,6 @@ function DropAnchor({
       }}
       sx={{
         position: "absolute",
-        left: Math.round(x),
-        top: Math.round(y),
         transform: "translate(-50%, -50%)",
         width: size,
         height: size,
@@ -375,6 +505,12 @@ function DropAnchor({
         placeItems: "center",
         border: `2px dashed ${alpha("#FBF5E9", over || active ? 0.95 : 0.45)}`,
         backgroundColor: alpha("#C08A2E", over ? 0.5 : active ? 0.28 : 0.12),
+        ...(immersive && {
+          borderRadius: "50%",
+          border: `1px solid ${over || active ? "#fff3ce" : "#eacb8a88"}`,
+          backgroundColor: over || active ? "#efbf6a" : "#112d29b8",
+          boxShadow: over || active ? "0 0 16px #ffca6588" : "none",
+        }),
         pointerEvents: enabled ? "auto" : "none",
         cursor: tapable ? "pointer" : "default",
         touchAction: "manipulation",
@@ -387,7 +523,7 @@ function DropAnchor({
     >
       <Typography
         sx={{
-          color: "#FBF5E9",
+          color: immersive && (over || active) ? "#30200c" : "#FBF5E9",
           fontSize: Math.max(11, Math.round(size * 0.42)),
           fontWeight: 800,
           lineHeight: 1,

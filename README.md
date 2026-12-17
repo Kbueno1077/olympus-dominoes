@@ -61,6 +61,7 @@ See [docs/testing.md](docs/testing.md).
 |------|---------|
 | `/` | Home — play with bots, score notepad, store / site links |
 | `/play` | Full table vs bots (setup + dealt table) |
+| `/play/3d` | Play with Bots 3D — same rules, separate session, seated and overhead cameras |
 | `/match` | Live score notepad (settings, notes, table draw) |
 | `/stats` | Player stats dashboard (leaderboard, KPIs, charts) |
 | `/compare` | Multi-player / matchup compare |
@@ -157,6 +158,9 @@ UI modules consume selectors / helpers. Jose's formula must stay in sync with
 
 - **Score notepad** — 2–4 players, modes (e.g. 2 vs 2), datas / points, winner, notes
 - **Play with bots** — deal a Cuban table in the browser (`/play`)
+- **Play with Bots 3D** — switch between seated and overhead views with the camera button. The Three.js table loads only for this mode and falls back to 2D without WebGL 2. Resume it separately from the classic table in the same tab.
+  - Drag a brass corner or focus it and use the arrow keys to tilt. Double-click a corner or press Home to reset.
+  - Playing your last tile triggers a slam. Mute all table sounds in **Settings → Sound effects**; the preference is saved on this device.
 - **Table draw** — double-nine layout helper while a notepad match is open
 - **Stats** — import an Olympus export; leaderboard by Jose's Coefficient;
   per-player KPIs and charts; Sync Jose's Coefficient

@@ -1,7 +1,12 @@
 import { isBotBrainId, type BotBrainId } from "@/lib/play/botBrain";
 import type { DominoSetId, DrawRuleId, MatchSnapshot, PlayModeId } from "@/lib/play/types";
 
-const PLAY_SESSION_KEY = "olympus-play-session";
+export type PlayTable = "classic" | "3d";
+
+const SESSION_KEYS: Record<PlayTable, string> = {
+  classic: "olympus-play-session",
+  "3d": "olympus-play-session-3d",
+};
 
 export type SavedPlaySession = {
   match: MatchSnapshot;
@@ -44,9 +49,9 @@ function isSavedPlaySession(value: unknown): value is SavedPlaySession {
   return true;
 }
 
-export function readPlaySession(): SavedPlaySession | null {
+export function readPlaySession(table: PlayTable = "classic"): SavedPlaySession | null {
   try {
-    const raw = sessionStorage.getItem(PLAY_SESSION_KEY);
+    const raw = sessionStorage.getItem(SESSION_KEYS[table]);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     return isSavedPlaySession(parsed) ? parsed : null;
@@ -55,17 +60,17 @@ export function readPlaySession(): SavedPlaySession | null {
   }
 }
 
-export function writePlaySession(session: SavedPlaySession) {
+export function writePlaySession(session: SavedPlaySession, table: PlayTable = "classic") {
   try {
-    sessionStorage.setItem(PLAY_SESSION_KEY, JSON.stringify(session));
+    sessionStorage.setItem(SESSION_KEYS[table], JSON.stringify(session));
   } catch {
     /* ignore quota / private mode */
   }
 }
 
-export function clearPlaySession() {
+export function clearPlaySession(table: PlayTable = "classic") {
   try {
-    sessionStorage.removeItem(PLAY_SESSION_KEY);
+    sessionStorage.removeItem(SESSION_KEYS[table]);
   } catch {
     /* ignore */
   }

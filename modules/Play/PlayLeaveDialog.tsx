@@ -1,6 +1,7 @@
 "use client";
 
 import { pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
+import { woodMute, woodOutlinedSx, woodPaperSx } from "@/modules/Play/woodChrome";
 import { useTranslation } from "@/i18n/useTranslation";
 import {
   Button,
@@ -12,6 +13,7 @@ import {
 } from "@mui/material";
 
 type Props = {
+  immersive?: boolean;
   open: boolean;
   onClose: () => void;
   onEndMatch: () => void;
@@ -19,6 +21,7 @@ type Props = {
 };
 
 export default function PlayLeaveDialog({
+  immersive = false,
   open,
   onClose,
   onEndMatch,
@@ -34,13 +37,16 @@ export default function PlayLeaveDialog({
       maxWidth="xs"
       fullWidth
       PaperProps={{
-        sx: {
+        sx: immersive ? woodPaperSx : {
           bgcolor: "background.paper",
           backgroundImage: "none",
         },
       }}
+      BackdropProps={immersive ? { sx: { backgroundColor: "#120c0acc" } } : undefined}
     >
-      <DialogTitle id="play-leave-title">{t("playLeaveTitle")}</DialogTitle>
+      <DialogTitle id="play-leave-title" sx={immersive ? { color: "#fff6dc" } : undefined}>
+        {t("playLeaveTitle")}
+      </DialogTitle>
       <DialogContent>
         <Stack spacing={1.25} sx={{ pb: 1 }}>
           <Button
@@ -49,11 +55,11 @@ export default function PlayLeaveDialog({
             color="secondary"
             onPointerDown={tapFeedback}
             onClick={onEndMatch}
-            sx={{ ...pressableSx, minHeight: 52 }}
+            sx={{ ...pressableSx, minHeight: 52, ...(immersive && { color: "#fff6dc", backgroundColor: "#8c3e20", "&:hover": { backgroundColor: "#a34b28" } }) }}
           >
             {t("playEndMatch")}
           </Button>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          <Typography variant="body2" sx={{ color: immersive ? woodMute : "text.secondary" }}>
             {t("playEndMatchBody")}
           </Typography>
           <Button
@@ -62,12 +68,12 @@ export default function PlayLeaveDialog({
             color="primary"
             onPointerDown={tapFeedback}
             onClick={onLeave}
-            sx={{ ...pressableSx, minHeight: 52, mt: 0.5 }}
+            sx={{ ...pressableSx, minHeight: 52, mt: 0.5, ...(immersive && woodOutlinedSx) }}
           >
             {t("playPauseMatch")}
           </Button>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t("playPauseMatchBody")}
+          <Typography variant="body2" sx={{ color: immersive ? woodMute : "text.secondary" }}>
+            {t(immersive ? "playPauseMatch3DBody" : "playPauseMatchBody")}
           </Typography>
         </Stack>
       </DialogContent>

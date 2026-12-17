@@ -14,10 +14,12 @@ import AccessTimeOutlined from "@mui/icons-material/AccessTimeOutlined";
 import FastForwardOutlined from "@mui/icons-material/FastForwardOutlined";
 import HourglassBottomOutlined from "@mui/icons-material/HourglassBottomOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
+import { woodToggleRootSx } from "@/modules/Play/woodChrome";
 import { Box, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { alpha, type Theme } from "@mui/material/styles";
 
 export type PlayPaceSlidersProps = {
+  wood?: boolean;
   botDelayMs: number;
   onBotDelay: (ms: number) => void;
   animMs: number;
@@ -88,10 +90,12 @@ function PaceChoices({
   label,
   level,
   onLevel,
+  wood = false,
 }: {
   label: string;
   level: number;
   onLevel: (level: number) => void;
+  wood?: boolean;
 }) {
   const { t } = useTranslation();
   const selected = nearestPaceLevel(level);
@@ -100,7 +104,7 @@ function PaceChoices({
     <Box sx={{ minWidth: 0 }}>
       <Typography
         variant="body2"
-        sx={{ fontWeight: 700, color: "text.primary", mb: 1 }}
+        sx={{ fontWeight: 700, color: wood ? "#fff6dc" : "text.primary", mb: 1 }}
       >
         {label}
       </Typography>
@@ -112,7 +116,13 @@ function PaceChoices({
         onChange={(_event, next) => {
           if (typeof next === "number") onLevel(next);
         }}
-        sx={paceGroupSx}
+        sx={wood ? {
+          ...paceGroupSx,
+          "& .MuiToggleButton-root": {
+            ...paceGroupSx["& .MuiToggleButton-root"],
+            ...woodToggleRootSx,
+          },
+        } : paceGroupSx}
       >
         {PACE_SPEEDS.map((speed) => {
           const Icon = paceIcon(speed.labelKey);
@@ -132,6 +142,7 @@ function PaceChoices({
 
 /** Bot think + tile animation pace — shared by setup and the in-match drawer. */
 export default function PlayPaceSliders({
+  wood = false,
   botDelayMs,
   onBotDelay,
   animMs,
@@ -143,11 +154,13 @@ export default function PlayPaceSliders({
     <Stack spacing={2}>
       <PaceChoices
         label={t("playBotSpeed")}
+        wood={wood}
         level={botLevelFromMs(botDelayMs)}
         onLevel={(level) => onBotDelay(botMsFromLevel(level))}
       />
       <PaceChoices
         label={t("playAnimSpeed")}
+        wood={wood}
         level={animLevelFromMs(animMs)}
         onLevel={(level) => onAnimMs(animMsFromLevel(level))}
       />

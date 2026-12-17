@@ -31,13 +31,15 @@ import type {
 import PlayChain from "@/modules/Play/PlayChain";
 import PlayHand from "@/modules/Play/PlayHand";
 import PlayLeftoverCorner from "@/modules/Play/PlayLeftoverCorner";
-import { clearPlaySession, readPlaySession, writePlaySession } from "@/lib/play/playSession";
+import { clearPlaySession, readPlaySession, writePlaySession, type PlayTable } from "@/lib/play/playSession";
 import PlayConfigDrawer from "@/modules/Play/PlayConfigDrawer";
 import PlayLeaveDialog from "@/modules/Play/PlayLeaveDialog";
 import PlayNotesDrawer from "@/modules/Play/PlayNotesDrawer";
 import PlayOpenerDialog from "@/modules/Play/PlayOpenerDialog";
 import PlaySeat from "@/modules/Play/PlaySeat";
 import PlaySetup from "@/modules/Play/PlaySetup";
+import { useTableSound } from "@/modules/Play/three/useTableSound";
+import { woodContainedSx, woodOutlinedSx, woodPaperSx } from "@/modules/Play/woodChrome";
 import PlayTileFlight, {
   type TileFlight,
 } from "@/modules/Play/PlayTileFlight";
@@ -116,7 +118,10 @@ function autoPlaySide(
 /** Below this width (px), Play uses the phone layout (chips, compact rack). */
 const PLAY_MOBILE_MAX_PX = 768;
 
-export default function PlayGame() {
+export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
+  const immersive = table === "3d";
+  const sound = useTableSound(immersive);
+  const playSound = sound.play;
   const { t } = useTranslation();
   const narrowWidth = useMediaQuery(`(max-width:${PLAY_MOBILE_MAX_PX - 1}px)`);
   const shortHeight = useMediaQuery(`(max-height:${PLAY_MOBILE_MAX_PX - 1}px)`);
@@ -187,7 +192,7 @@ export default function PlayGame() {
   matchRef.current = match;
 
   useEffect(() => {
-    const saved = readPlaySession();
+    const saved = readPlaySession(table);
     if (saved) {
       setMatch(saved.match);
       setBotBrain(saved.botBrain);
@@ -195,12 +200,12 @@ export default function PlayGame() {
       setAnimMs(saved.animMs);
     }
     setHydrated(true);
-  }, []);
+  }, [table]);
 
   useEffect(() => {
     if (!hydrated || !match) return;
-    writePlaySession({ match, botBrain, botDelayMs, animMs });
-  }, [hydrated, match, botBrain, botDelayMs, animMs]);
+    writePlaySession({ match, botBrain, botDelayMs, animMs }, table);
+  }, [hydrated, match, botBrain, botDelayMs, animMs, table]);
 
   useEffect(() => {
     setPlayTableActive(!!match);
@@ -209,11 +214,11 @@ export default function PlayGame() {
 
   const pauseMatch = useCallback(() => {
     if (match) {
-      writePlaySession({ match, botBrain, botDelayMs, animMs });
+      writePlaySession({ match, botBrain, botDelayMs, animMs }, table);
     }
     setLeaveOpen(false);
     router.push("/", { transitionTypes: ["nav-back"] });
-  }, [animMs, botBrain, botDelayMs, match, router]);
+  }, [animMs, botBrain, botDelayMs, match, router, table]);
 
   const seatAnchorRefs = useRef<Partial<Record<SeatPos, HTMLElement | null>>>(
     {}
@@ -243,7 +248,7 @@ export default function PlayGame() {
   }, [clearPassFlashTimer]);
 
   const endMatch = useCallback(() => {
-    clearPlaySession();
+    clearPlaySession(table);
     setLeaveOpen(false);
     setNotesOpen(false);
     setConfigOpen(false);
@@ -254,7 +259,7 @@ export default function PlayGame() {
     setFlight(null);
     dismissPassFlash();
     router.push("/", { transitionTypes: ["nav-back"] });
-  }, [dismissPassFlash, router]);
+  }, [dismissPassFlash, router, table]);
 
   const showPassFlash = useCallback(
     (seatIndex: number, nameKey: string) => {
@@ -271,6 +276,7 @@ export default function PlayGame() {
   );
 
   const start = useCallback(() => {
+    playSound("deal");
     setSelectedId(null);
     setBusy(false);
     setPendingFlight(null);
@@ -280,7 +286,7 @@ export default function PlayGame() {
     setNotesOpen(false);
     setRearrangeMode(false);
     dismissPassFlash();
-  }, [modeId, setId, maxPoints, drawRule, dismissPassFlash]);
+  }, [modeId, setId, maxPoints, drawRule, dismissPassFlash, playSound]);
 
   const handleMaxPoints = useCallback((n: number) => {
     setMaxPoints(Math.max(1, Math.round(n)));
@@ -313,11 +319,21 @@ export default function PlayGame() {
   const highlightSide: ChainSide | null =
     selectedMoves.length === 1 ? selectedMoves[0].side : null;
 
+  const slam = immersive && game?.result?.reason === "emptied" && game.seats[0].hand.length === 0;
+  // Resizes or a WebGL fallback may restart a flight, but the tile only lands once.
+  const landed = useRef<TileFlight | null>(null);
+  const onImpact = useCallback(() => {
+    if (!immersive || !flight || landed.current === flight) return;
+    landed.current = flight;
+    playSound(slam ? "slam" : "place");
+  }, [flight, immersive, playSound, slam]);
+
   const finishFlight = useCallback(() => {
+    onImpact();
     setFlight(null);
     setPendingFlight(null);
     setBusy(false);
-  }, []);
+  }, [onImpact]);
 
   // Resolve board destination after the played tile is laid (hidden).
   useLayoutEffect(() => {
@@ -526,6 +542,7 @@ export default function PlayGame() {
       prev?.id === tileId && now - prev.at < 420;
     lastSelectRef.current = { id: tileId, at: now };
 
+    if (!doubleTap) playSound("pick");
     setSelectedId(tileId);
     if (!doubleTap) return;
 
@@ -539,6 +556,7 @@ export default function PlayGame() {
     if (!humanTurn || rearrangeMode || !game) return;
     const moves = legal.filter((m) => m.tileId === tileId);
     if (moves.length === 0) return;
+    playSound("pick");
     setSelectedId(tileId);
   };
 
@@ -666,6 +684,7 @@ export default function PlayGame() {
 
   const continueAfterHand = () => {
     if (!match) return;
+    playSound("deal");
     setSelectedId(null);
     dismissPassFlash();
     setMatch(dealNextHand(match));
@@ -673,6 +692,7 @@ export default function PlayGame() {
 
   const continueAfterGame = () => {
     if (!match) return;
+    playSound("deal");
     setSelectedId(null);
     dismissPassFlash();
     setMatch(startNextGame(match));
@@ -701,6 +721,7 @@ export default function PlayGame() {
         }}
       >
         <PlaySetup
+          immersive={immersive}
           modeId={modeId}
           setId={setId}
           maxPoints={maxPoints}
@@ -758,7 +779,12 @@ export default function PlayGame() {
   /** Same clearance from every stand lip to the wood table edge. */
   const seatTableGap = { xs: 0.5, sm: 1.25 };
   /** Phones: corner chips; sm+ keeps wooden stands. */
-  const useChips = compact || hideOtherHands;
+  const useChips = immersive || compact || hideOtherHands;
+  const resultMute = immersive ? "#efe1bf" : "text.secondary";
+  const resultTitle = immersive ? "#fff6dc" : "primary.dark";
+  const resultPoints = immersive ? "#f6d18b" : "secondary.main";
+  const resultOutlined = immersive ? { ...pressableSx, ...woodOutlinedSx } : pressableSx;
+  const resultContained = immersive ? { ...pressableSx, ...woodContainedSx } : pressableSx;
 
   const seatChip = (
     pos: SeatPos,
@@ -767,8 +793,10 @@ export default function PlayGame() {
     <PlaySeat
       seat={seat}
       isTurn={turnActive && game.turn === seat.index}
+      passed={passFlash?.seatIndex === seat.index}
       position={pos}
       variant="chip"
+      immersive={immersive}
       anchorRef={(el) => setSeatAnchor(pos, el)}
     />
   );
@@ -789,6 +817,7 @@ export default function PlayGame() {
           pt: { xs: 0.25, sm: 0.5 },
           pb: { xs: "max(4px, env(safe-area-inset-bottom))", sm: 0.75 },
           boxSizing: "border-box",
+          ...(immersive && { background: "#1c110e", px: 0, pt: 0 }),
         }}
       >
         <Box
@@ -810,6 +839,7 @@ export default function PlayGame() {
                   isTurn={
                     turnActive && game.turn === seatByPosition.top.index
                   }
+                  passed={passFlash?.seatIndex === seatByPosition.top.index}
                   position="top"
                   anchorRef={(el) => setSeatAnchor("top", el)}
                 />
@@ -842,6 +872,7 @@ export default function PlayGame() {
                   isTurn={
                     turnActive && game.turn === seatByPosition.left.index
                   }
+                  passed={passFlash?.seatIndex === seatByPosition.left.index}
                   position="left"
                   anchorRef={(el) => setSeatAnchor("left", el)}
                 />
@@ -874,6 +905,7 @@ export default function PlayGame() {
                   boxShadow: (t) =>
                     `0 12px 32px -14px ${alpha(t.palette.common.black, 0.55)}`,
                   overflow: "hidden",
+                  ...(immersive && { p: 0, borderRadius: 0, background: "transparent", minHeight: 0 }),
                 }}
               >
                 <Box
@@ -887,17 +919,26 @@ export default function PlayGame() {
                     background:
                       "radial-gradient(ellipse at 50% 42%, #2C8069 0%, #1F6B58 42%, #144B3D 100%)",
                     boxShadow: `inset 0 2px 10px ${alpha("#000", 0.4)}`,
+                    ...(immersive && { background: "none", boxShadow: "none", minHeight: 0 }),
                   }}
                 >
                   <Box
                     sx={{
                       position: "absolute",
-                      inset: { xs: 3, sm: 4 },
+                      inset: immersive ? 0 : { xs: 3, sm: 4 },
                       pointerEvents:
                         game.phase === "finished" ? "none" : "auto",
                     }}
                   >
                     <PlayChain
+                      presentation={immersive ? {
+                        racks: hideOtherHands ? null : {
+                          top: seatByPosition.top?.hand.length ?? 0,
+                          left: seatByPosition.left?.hand.length ?? 0,
+                          right: seatByPosition.right?.hand.length ?? 0,
+                        },
+                        flight, slam, onImpact, durationMs: animMs, onComplete: finishFlight,
+                      } : undefined}
                       chain={game.chain}
                       openingTileId={game.openingTileId}
                       highlightSide={highlightSide}
@@ -1030,7 +1071,7 @@ export default function PlayGame() {
                       </Button>
                     )}
 
-                    {game.phase === "finished" && !peekTable && (
+                    {game.phase === "finished" && !peekTable && !(immersive && (pendingFlight || flight)) && (
                       <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -1077,12 +1118,16 @@ export default function PlayGame() {
                             px: { xs: 2, sm: 2.5 },
                             py: { xs: 1.75, sm: 2 },
                             borderRadius: 2,
-                            backgroundColor: alpha("#FDF8EE", 0.97),
+                            ...(immersive
+                              ? woodPaperSx
+                              : { backgroundColor: alpha("#FDF8EE", 0.97) }),
                             textAlign: "center",
                             maxWidth: 320,
                             mx: 1.5,
                             boxShadow: `0 10px 28px ${alpha("#000", 0.28)}`,
-                            border: `1px solid ${alpha("#C08A2E", 0.35)}`,
+                            border: immersive
+                              ? "1px solid #966534"
+                              : `1px solid ${alpha("#C08A2E", 0.35)}`,
                           }}
                         >
                           {match.gameOver ? (
@@ -1093,7 +1138,7 @@ export default function PlayGame() {
                                   fontWeight: 700,
                                   letterSpacing: "0.08em",
                                   textTransform: "uppercase",
-                                  color: "text.secondary",
+                                  color: resultMute,
                                 }}
                               >
                                 {t("gameNumber", { n: match.gameIndex })}
@@ -1104,7 +1149,7 @@ export default function PlayGame() {
                                     theme.typography.h2.fontFamily,
                                   fontWeight: 800,
                                   fontSize: { xs: 22, sm: 26 },
-                                  color: "primary.dark",
+                                  color: resultTitle,
                                   lineHeight: 1.15,
                                   mt: 0.5,
                                 }}
@@ -1117,7 +1162,7 @@ export default function PlayGame() {
                               </Typography>
                               <Typography
                                 variant="body2"
-                                sx={{ color: "text.secondary", mt: 0.5 }}
+                                sx={{ color: resultMute, mt: 0.5 }}
                               >
                                 {t("playReached", {
                                   team: match.gameWinnerTeams
@@ -1137,7 +1182,7 @@ export default function PlayGame() {
                                   size="small"
                                   onPointerDown={tapFeedback}
                                   onClick={() => setNotesOpen(true)}
-                                  sx={pressableSx}
+                                  sx={resultOutlined}
                                 >
                                   {t("playScorepad")}
                                 </Button>
@@ -1146,7 +1191,7 @@ export default function PlayGame() {
                                   size="small"
                                   onPointerDown={tapFeedback}
                                   onClick={continueAfterGame}
-                                  sx={pressableSx}
+                                  sx={resultContained}
                                 >
                                   {t("nextGame")}
                                 </Button>
@@ -1160,7 +1205,7 @@ export default function PlayGame() {
                                   fontWeight: 700,
                                   letterSpacing: "0.08em",
                                   textTransform: "uppercase",
-                                  color: "text.secondary",
+                                  color: resultMute,
                                 }}
                               >
                                 {t("playHandDone", { n: game.handIndex })}
@@ -1175,7 +1220,7 @@ export default function PlayGame() {
                                         theme.typography.h2.fontFamily,
                                       fontWeight: 800,
                                       fontSize: { xs: 22, sm: 26 },
-                                      color: "primary.dark",
+                                      color: resultTitle,
                                       lineHeight: 1.15,
                                       mt: 0.5,
                                     }}
@@ -1186,7 +1231,7 @@ export default function PlayGame() {
                                     sx={{
                                       fontWeight: 700,
                                       fontSize: 14,
-                                      color: "text.secondary",
+                                      color: resultMute,
                                       mt: 0.75,
                                     }}
                                   >
@@ -1205,7 +1250,7 @@ export default function PlayGame() {
                                         theme.typography.h2.fontFamily,
                                       fontWeight: 800,
                                       fontSize: { xs: 22, sm: 26 },
-                                      color: "primary.dark",
+                                      color: resultTitle,
                                       lineHeight: 1.15,
                                       mt: 0.5,
                                     }}
@@ -1218,7 +1263,7 @@ export default function PlayGame() {
                                     sx={{
                                       fontWeight: 800,
                                       fontSize: { xs: 28, sm: 32 },
-                                      color: "secondary.main",
+                                      color: resultPoints,
                                       fontVariantNumeric: "tabular-nums",
                                       lineHeight: 1.1,
                                       mt: 0.5,
@@ -1244,7 +1289,7 @@ export default function PlayGame() {
                                   }
                                   onPointerDown={tapFeedback}
                                   onClick={() => setNotesOpen(true)}
-                                  sx={pressableSx}
+                                  sx={resultOutlined}
                                 >
                                   {t("playScorepad")}
                                 </Button>
@@ -1256,7 +1301,7 @@ export default function PlayGame() {
                                   }
                                   onPointerDown={tapFeedback}
                                   onClick={continueAfterHand}
-                                  sx={pressableSx}
+                                  sx={resultContained}
                                 >
                                   {t("playNextHand")}
                                 </Button>
@@ -1270,7 +1315,7 @@ export default function PlayGame() {
                                 }
                                 onPointerDown={tapFeedback}
                                 onClick={() => setPeekTable(true)}
-                                sx={{ ...pressableSx, mt: 1.25 }}
+                                sx={{ ...resultOutlined, mt: 1.25 }}
                               >
                                 {t("playSeeTable")}
                               </Button>
@@ -1296,6 +1341,11 @@ export default function PlayGame() {
                     background: alpha("#1A120C", 0.42),
                     boxShadow: `inset 0 1px 3px ${alpha("#000", 0.3)}`,
                     minWidth: 0,
+                    ...(immersive && {
+                      background: "linear-gradient(#33201a, #1c110e)",
+                      borderTop: "1px solid #966534",
+                      borderRadius: 0, mt: 0,
+                    }),
                   }}
                 >
                   <Box
@@ -1306,51 +1356,50 @@ export default function PlayGame() {
                       justifyContent: "flex-start",
                     }}
                   >
-                    <AnimatePresence initial={false}>
-                      {passFlash &&
-                        game.phase === "playing" &&
-                        !match.gameOver && (
-                        <motion.div
-                          key={`pass-${passFlash.token}`}
-                          initial={{ opacity: 0, x: -6 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -4 }}
-                          transition={{ duration: 0.18 }}
-                          style={{ minWidth: 0, maxWidth: "100%" }}
+                    {immersive && !passFlash && turnActive && (
+                      <Typography
+                        role="status"
+                        noWrap
+                        sx={{ pl: 0.5, fontSize: compact ? 10 : 14, fontWeight: 700, color: "#f6d18b" }}
+                      >
+                        {game.turn === 0 ? t("playYourTurn") : t("playTurnOf", { name: t(game.seats[game.turn].name) })}
+                      </Typography>
+                    )}
+                    {passFlash &&
+                      game.phase === "playing" &&
+                      !match.gameOver &&
+                      game.seats[passFlash.seatIndex]?.kind === "human" && (
+                      <Box
+                        role="status"
+                        aria-live="polite"
+                        sx={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          maxWidth: "100%",
+                          height: compact ? 22 : 26,
+                          px: compact ? 0.75 : 1,
+                          borderRadius: "6px",
+                          backgroundColor: immersive ? "#8a4036" : alpha("#C77465", 0.55),
+                          border: `1.5px solid ${immersive ? "#e07a6a" : "#A63328"}`,
+                          boxShadow: immersive
+                            ? "0 0 14px #e07a6a99"
+                            : `0 0 0 2px ${alpha("#A63328", 0.45)}`,
+                          transition: "background-color 160ms ease, box-shadow 160ms ease",
+                        }}
+                      >
+                        <Typography
+                          noWrap
+                          sx={{
+                            fontWeight: 800,
+                            fontSize: compact ? 10 : 12,
+                            lineHeight: 1,
+                            color: immersive ? "#fff6f4" : "#82241B",
+                          }}
                         >
-                          <Box
-                            role="status"
-                            aria-live="polite"
-                            sx={{
-                              px: { xs: 0.75, sm: 1 },
-                              py: { xs: 0.35, sm: 0.45 },
-                              borderRadius: { xs: "5px", sm: "6px" },
-                              backgroundColor: "#C23B2E",
-                              border: `1px solid ${alpha("#F7C4BC", 0.75)}`,
-                              boxShadow: `0 0 0 1px ${alpha("#8F1F16", 0.45)}`,
-                              maxWidth: "100%",
-                            }}
-                          >
-                            <Typography
-                              sx={{
-                                fontWeight: 800,
-                                fontSize: { xs: 10, sm: 12 },
-                                lineHeight: 1.2,
-                                color: "#FFF6F4",
-                                letterSpacing: "0.01em",
-                                whiteSpace: "nowrap",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                              }}
-                            >
-                              {t("playSeatPassed", {
-                                name: t(passFlash.nameKey),
-                              })}
-                            </Typography>
-                          </Box>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                          {t(passFlash.nameKey)}
+                        </Typography>
+                      </Box>
+                    )}
                   </Box>
 
                   {/* Center: Auto-pass — Organize — Rearrange — Pass/Draw */}
@@ -1581,6 +1630,7 @@ export default function PlayGame() {
                   isTurn={
                     turnActive && game.turn === seatByPosition.right.index
                   }
+                  passed={passFlash?.seatIndex === seatByPosition.right.index}
                   position="right"
                   anchorRef={(el) => setSeatAnchor("right", el)}
                 />
@@ -1601,6 +1651,7 @@ export default function PlayGame() {
               }}
             >
               <PlayHand
+                immersive={immersive}
                 hand={game.seats[0].hand}
                 legal={legal}
                 selectedId={selectedId}
@@ -1632,6 +1683,7 @@ export default function PlayGame() {
                   isTurn={
                     turnActive && game.turn === seatByPosition.bottom.index
                   }
+                  passed={passFlash?.seatIndex === seatByPosition.bottom.index}
                   position="bottom"
                   anchorRef={(el) => setSeatAnchor("bottom", el)}
                 />
@@ -1640,7 +1692,7 @@ export default function PlayGame() {
         </Box>
       </Box>
 
-      {flight && (
+      {!immersive && flight && (
         <PlayTileFlight
           flight={flight}
           durationMs={animMs}
@@ -1649,6 +1701,7 @@ export default function PlayGame() {
       )}
 
       <PlayOpenerDialog
+        wood={immersive}
         open={game.awaitingOpenerChoice}
         onOrganize={handleOrganizeHand}
         onChooseYou={() => handleChooseOpener(0)}
@@ -1658,12 +1711,14 @@ export default function PlayGame() {
       />
 
       <PlayNotesDrawer
+        wood={immersive}
         open={notesOpen}
         onClose={() => setNotesOpen(false)}
         match={match}
       />
 
       <PlayLeaveDialog
+        immersive={immersive}
         open={leaveOpen}
         onClose={() => setLeaveOpen(false)}
         onEndMatch={endMatch}
@@ -1673,6 +1728,8 @@ export default function PlayGame() {
       <PlayConfigDrawer
         open={configOpen}
         onClose={() => setConfigOpen(false)}
+        wood={immersive}
+        sound={immersive ? sound : undefined}
         pace={{
           botDelayMs,
           onBotDelay: setBotDelayMs,

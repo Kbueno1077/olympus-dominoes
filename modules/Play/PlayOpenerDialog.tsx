@@ -1,6 +1,12 @@
 "use client";
 
 import { pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
+import {
+  woodContainedSx,
+  woodMute,
+  woodOutlinedSx,
+  woodPaperSx,
+} from "@/modules/Play/woodChrome";
 import { useTranslation } from "@/i18n/useTranslation";
 import SortOutlined from "@mui/icons-material/SortOutlined";
 import {
@@ -14,6 +20,7 @@ import {
 } from "@mui/material";
 
 type Props = {
+  wood?: boolean;
   open: boolean;
   onChooseYou: () => void;
   onChoosePartner: () => void;
@@ -25,6 +32,7 @@ type Props = {
  * Hand stays visible behind the dialog backdrop.
  */
 export default function PlayOpenerDialog({
+  wood = false,
   open,
   onChooseYou,
   onChoosePartner,
@@ -44,15 +52,18 @@ export default function PlayOpenerDialog({
       maxWidth="xs"
       fullWidth
       PaperProps={{
-        sx: {
+        sx: wood ? woodPaperSx : {
           bgcolor: "background.paper",
           backgroundImage: "none",
         },
       }}
+      BackdropProps={wood ? { sx: { backgroundColor: "#120c0acc" } } : undefined}
     >
-      <DialogTitle id="play-opener-title">{t("playChooseOpenerTitle")}</DialogTitle>
+      <DialogTitle id="play-opener-title" sx={wood ? { color: "#fff6dc" } : undefined}>
+        {t("playChooseOpenerTitle")}
+      </DialogTitle>
       <DialogContent>
-        <Typography id="play-opener-desc" variant="body2" color="text.secondary">
+        <Typography id="play-opener-desc" variant="body2" sx={{ color: wood ? woodMute : "text.secondary" }}>
           {t("playChooseOpenerBody")}
         </Typography>
       </DialogContent>
@@ -65,7 +76,7 @@ export default function PlayOpenerDialog({
             startIcon={<SortOutlined sx={{ fontSize: 18 }} />}
             onPointerDown={tapFeedback}
             onClick={onOrganize}
-            sx={pressableSx}
+            sx={{ ...pressableSx, ...(wood && woodOutlinedSx) }}
           >
             {t("playOrganize")}
           </Button>
@@ -80,7 +91,7 @@ export default function PlayOpenerDialog({
               color="primary"
               onPointerDown={tapFeedback}
               onClick={onChooseYou}
-              sx={pressableSx}
+              sx={{ ...pressableSx, ...(wood && woodContainedSx) }}
             >
               {t("playChooseOpenerYou")}
             </Button>
@@ -90,7 +101,7 @@ export default function PlayOpenerDialog({
               color="primary"
               onPointerDown={tapFeedback}
               onClick={onChoosePartner}
-              sx={pressableSx}
+              sx={{ ...pressableSx, ...(wood && woodOutlinedSx) }}
             >
               {t("playChooseOpenerPartner")}
             </Button>
