@@ -12,10 +12,15 @@ import {
   paceSpeedLabelKey,
 } from "@/modules/Play/paceLevels";
 import { pressableRowSx, pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
-import { woodMute, woodPaperSx, woodSectionSx } from "@/modules/Play/woodChrome";
+import FeltCanvas from "@/modules/Play/three/FeltCanvas";
+import { FELTS, type TableFelt } from "@/modules/Play/three/felt";
+import TileBackCanvas from "@/modules/Play/three/TileBackCanvas";
+import { TILE_BACKS, type TileBack } from "@/modules/Play/three/tileBack";
+import { woodBrass, woodMute, woodPaperSx, woodSectionSx } from "@/modules/Play/woodChrome";
 import CheckOutlined from "@mui/icons-material/CheckOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import PaletteOutlined from "@mui/icons-material/PaletteOutlined";
 import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
 import SmartToyOutlined from "@mui/icons-material/SmartToyOutlined";
 import SpeedOutlined from "@mui/icons-material/SpeedOutlined";
@@ -85,11 +90,136 @@ type Props = {
   /** Present only while the wide table is on screen. */
   wideTable?: PlayWideTableControls | null;
   sound?: { enabled: boolean; onChange: (enabled: boolean) => void };
+  felt?: { value: TableFelt; onChange: (value: TableFelt) => void };
+  tileBack?: { value: TileBack; onChange: (value: TileBack) => void };
+  coloredPips?: { enabled: boolean; onChange: (enabled: boolean) => void };
   /** Dark walnut chrome for Play with Bots 3D. */
   wood?: boolean;
 };
 
-type ConfigSection = "pace" | "difficulty" | "debug" | "language";
+type ConfigSection = "style" | "pace" | "difficulty" | "debug" | "language";
+
+function FeltChoices({ value, onChange }: NonNullable<Props["felt"]>) {
+  const { t } = useTranslation();
+  return (
+    <Box
+      role="group"
+      aria-label={t("playTableFelt")}
+      sx={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 1 }}
+    >
+      {(Object.keys(FELTS) as TableFelt[]).map((id) => {
+        const selected = id === value;
+        return (
+          <Box
+            component="button"
+            type="button"
+            key={id}
+            aria-pressed={selected}
+            onPointerDown={tapFeedback}
+            onClick={() => onChange(id)}
+            sx={{
+              ...pressableSx,
+              gridColumn: id === "flag" || id === "map" ? "span 3" : "span 2",
+              position: "relative",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              cursor: "pointer",
+              p: "3px",
+              borderRadius: "9px",
+              border: "1px solid",
+              borderColor: selected ? woodBrass : "#85603c",
+              bgcolor: selected ? woodBrass : "#1c110e",
+              color: selected ? "#1c110e" : woodMute,
+              "&:hover": { borderColor: "#ffe0a3" },
+              "&:focus-visible": { outline: "2px solid #fff6dc", outlineOffset: 2 },
+            }}
+          >
+            <Box component="span" sx={{ width: "100%", aspectRatio: "16 / 9", borderRadius: "6px", overflow: "hidden" }}>
+              <FeltCanvas felt={id} />
+            </Box>
+            <Typography component="span" variant="caption" sx={{ fontWeight: 700, py: 0.5, lineHeight: 1.3 }}>
+              {t(FELTS[id].label)}
+            </Typography>
+            {selected && (
+              <CheckOutlined
+                sx={{
+                  position: "absolute", right: 6, top: 6, p: "2px",
+                  fontSize: 18, borderRadius: "50%", bgcolor: woodBrass,
+                }}
+              />
+            )}
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}
+
+function BackChoices({ value, onChange }: NonNullable<Props["tileBack"]>) {
+  const { t } = useTranslation();
+  return (
+    <Box
+      role="group"
+      aria-label={t("playTileBacks")}
+      sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 1 }}
+    >
+      {(Object.keys(TILE_BACKS) as TileBack[]).map((id) => {
+        const selected = id === value;
+        return (
+          <Box
+            component="button"
+            type="button"
+            key={id}
+            aria-pressed={selected}
+            onPointerDown={tapFeedback}
+            onClick={() => onChange(id)}
+            sx={{
+              ...pressableSx,
+              position: "relative",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              cursor: "pointer",
+              p: "3px",
+              borderRadius: "9px",
+              border: "1px solid",
+              borderColor: selected ? woodBrass : "#85603c",
+              bgcolor: selected ? woodBrass : "#1c110e",
+              color: selected ? "#1c110e" : woodMute,
+              "&:hover": { borderColor: "#ffe0a3" },
+              "&:focus-visible": { outline: "2px solid #fff6dc", outlineOffset: 2 },
+            }}
+          >
+            <Box
+              component="span"
+              sx={{
+                width: "70%",
+                aspectRatio: "1 / 2",
+                borderRadius: "4px",
+                overflow: "hidden",
+                boxShadow: "0 2px 4px #0006",
+              }}
+            >
+              <TileBackCanvas back={id} />
+            </Box>
+            <Typography component="span" variant="caption" sx={{ fontWeight: 700, py: 0.5, lineHeight: 1.2 }}>
+              {t(TILE_BACKS[id].label)}
+            </Typography>
+            {selected && (
+              <CheckOutlined
+                sx={{
+                  position: "absolute", right: 4, top: 4, p: "1px",
+                  fontSize: 16, borderRadius: "50%", bgcolor: woodBrass,
+                }}
+              />
+            )}
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}
 
 function SectionHeading({
   icon,
@@ -166,6 +296,9 @@ export default function PlayConfigDrawer({
   debugLog = null,
   wideTable = null,
   sound,
+  felt,
+  tileBack,
+  coloredPips,
   wood = false,
 }: Props) {
   const { t, language, setLanguage } = useTranslation() as {
@@ -216,6 +349,7 @@ export default function PlayConfigDrawer({
     ? {
         ...accordionSx.before,
         ...woodSectionSx,
+        flexShrink: 0,
         "& .MuiAccordionSummary-expandIconWrapper": { color: "#e8c27a" },
       }
     : accordionSx.before;
@@ -312,6 +446,65 @@ export default function PlayConfigDrawer({
               inputProps={{ "aria-label": t("playTableSound") }}
             />
           </Stack>
+        )}
+        {(felt || tileBack || coloredPips) && (
+          <Accordion
+            disableGutters
+            expanded={expanded === "style"}
+            onChange={handleSection("style")}
+            TransitionProps={{ unmountOnExit: true }}
+            sx={panelSx}
+          >
+            <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={accordionSx.summary}>
+              <SectionHeading
+                wood={wood}
+                icon={<PaletteOutlined />}
+                title={t("playTableStyle")}
+                caption={[
+                  felt ? t(FELTS[felt.value].label) : "",
+                  tileBack ? t(TILE_BACKS[tileBack.value].label) : "",
+                ].filter(Boolean).join(" · ")}
+              />
+            </AccordionSummary>
+            <AccordionDetails sx={accordionSx.details}>
+              <Stack spacing={2}>
+                {coloredPips && (
+                  <Stack
+                    component="label"
+                    direction="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    sx={{ cursor: "pointer" }}
+                  >
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                      {t("playColoredPips")}
+                    </Typography>
+                    <Switch
+                      checked={coloredPips.enabled}
+                      onChange={(_event, checked) => coloredPips.onChange(checked)}
+                      inputProps={{ "aria-label": t("playColoredPips") }}
+                    />
+                  </Stack>
+                )}
+                {felt && (
+                  <Stack spacing={0.75}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                      {t("playTableFelt")}
+                    </Typography>
+                    <FeltChoices {...felt} />
+                  </Stack>
+                )}
+                {tileBack && (
+                  <Stack spacing={0.75}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                      {t("playTileBacks")}
+                    </Typography>
+                    <BackChoices {...tileBack} />
+                  </Stack>
+                )}
+              </Stack>
+            </AccordionDetails>
+          </Accordion>
         )}
         {wideTable ? (
           <Stack
@@ -497,6 +690,7 @@ export default function PlayConfigDrawer({
             </AccordionSummary>
             <AccordionDetails sx={accordionSx.details}>
               <PlayLog
+                wood={wood}
                 logs={debugLog.logs}
                 open={debugLog.open}
                 onToggle={debugLog.onToggle}

@@ -14,6 +14,7 @@ type Props = {
   position: SeatPos;
   isWinner: boolean;
   compact?: boolean;
+  coloredPips?: boolean;
 };
 
 function cornerSx(position: SeatPos, compact: boolean) {
@@ -62,6 +63,7 @@ export default function PlayLeftoverCorner({
   position,
   isWinner,
   compact = false,
+  coloredPips = false,
 }: Props) {
   const { t } = useTranslation();
   const tint = TEAM_TINT[seat.team] ?? TEAM_TINT[1];
@@ -153,6 +155,7 @@ export default function PlayLeftoverCorner({
                 size={face}
                 orientation={side ? "horizontal" : "vertical"}
                 highContrast
+                coloredPips={coloredPips}
               />
             ))}
           </Stack>

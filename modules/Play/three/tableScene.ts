@@ -7,6 +7,8 @@ import {
   Scene, Vector3, type BufferGeometry, type Material, type WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import type { TableFelt } from "./felt";
+import type { TileBack } from "./tileBack";
 import { baize, dominoBack, dominoFace, walnut } from "./materials";
 
 export type RackCounts = { top: number; left: number; right: number };
@@ -58,10 +60,25 @@ export function createTable(renderer: WebGLRenderer, view: TableView) {
   const wood = own(new MeshStandardMaterial({ map: own(walnut()), roughness: 0.42 }));
   const brass = own(new MeshStandardMaterial({ color: 0xf1bd65, roughness: 0.3, metalness: 0.35 }));
   const bone = own(new MeshStandardMaterial({ color: 0xfff6e4, roughness: 0.34 }));
-  const felt = own(new MeshStandardMaterial({
-    map: own(baize(outerW - 2 * rail, outerH - 2 * rail)), roughness: 1,
-  }));
-  const backs = own(new MeshBasicMaterial({ map: own(dominoBack()), alphaTest: 0.5 }));
+  const felt = own(new MeshStandardMaterial({ roughness: 1 }));
+  let currentFelt: TableFelt | undefined;
+  function setFelt(next: TableFelt) {
+    if (next === currentFelt) return;
+    const map = baize(outerW - 2 * rail, outerH - 2 * rail, next);
+    felt.map?.dispose();
+    felt.map = map;
+    currentFelt = next;
+  }
+  const backs = own(new MeshBasicMaterial({ alphaTest: 0.5 }));
+  let currentBack: TileBack | undefined;
+  function setBack(next: TileBack) {
+    if (next === currentBack) return;
+    const map = dominoBack(next);
+    backs.map?.dispose();
+    backs.map = map;
+    backs.needsUpdate = true;
+    currentBack = next;
+  }
   const faces = new Map<string, Material>();
   const plane = own(new PlaneGeometry());
   const block = own(new BoxGeometry());
@@ -138,7 +155,7 @@ export function createTable(renderer: WebGLRenderer, view: TableView) {
   }[] = [];
   let slideStart = 0;
 
-  function place(tiles: LaidTile[], counts: RackCounts, flyingId: string | null) {
+  function place(tiles: LaidTile[], counts: RackCounts, flyingId: string | null, coloredPips = false) {
     const previous = new Map<string, { pos: Vector3; scale: number; rot: number }>();
     for (const child of pieces.children) {
       const id = child.userData.tileId as string | undefined;
@@ -159,10 +176,10 @@ export function createTable(renderer: WebGLRenderer, view: TableView) {
     let flying: Group | undefined;
     for (const laid of tiles) {
       const { faceA, faceB, orientation, x, y, width: w, height: h } = laid;
-      const id = `${faceA}:${faceB}`;
+      const id = `${faceA}:${faceB}:${coloredPips ? "color" : "ink"}`;
       let detail = faces.get(id);
       if (!detail) {
-        detail = own(new MeshBasicMaterial({ map: own(dominoFace(faceA, faceB)), alphaTest: 0.4 }));
+        detail = own(new MeshBasicMaterial({ map: own(dominoFace(faceA, faceB, coloredPips)), alphaTest: 0.4 }));
         faces.set(id, detail);
       }
       const size = Math.min(w, h);
@@ -245,10 +262,12 @@ export function createTable(renderer: WebGLRenderer, view: TableView) {
   }
 
   return {
-    place, flightPath, setPose, tick,
+    place, flightPath, setPose, setFelt, setBack, tick,
     render: () => renderer.render(scene, camera),
     dispose() {
       key.shadow.dispose();
+      felt.map?.dispose();
+      backs.map?.dispose();
       resources.forEach((resource) => resource.dispose());
     },
   };

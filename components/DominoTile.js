@@ -2,6 +2,7 @@
 
 import { Box } from "@mui/material";
 import { alpha } from "@mui/material/styles";
+import { PIP_COLORS } from "@/lib/play/pipColors";
 
 // Cells of a 3x3 grid, numbered in reading order:
 //   1 2 3
@@ -40,8 +41,9 @@ function cellsForOrientation(value, horizontal) {
   return base.map((cell) => ROTATE_CW[cell]);
 }
 
-function Face({ value, pipColor, facePx, horizontal }) {
+function Face({ value, pipColor, facePx, horizontal, coloredPips }) {
   const pips = cellsForOrientation(value, horizontal);
+  const ink = coloredPips && PIP_COLORS[value] ? PIP_COLORS[value] : pipColor;
   // Pixel inset/pip from the face unit — never % of the half-box — so
   // horizontal and vertical tiles keep the same pip diameter.
   const inset = Math.max(2, Math.round(facePx * 0.12));
@@ -69,7 +71,7 @@ function Face({ value, pipColor, facePx, horizontal }) {
             width: pip,
             height: pip,
             borderRadius: "50%",
-            backgroundColor: pips.includes(cell) ? pipColor : "transparent",
+            backgroundColor: pips.includes(cell) ? ink : "transparent",
           }}
         />
       ))}
@@ -88,6 +90,7 @@ export default function DominoTile({
   orientation = "vertical",
   sx = {},
   highContrast = false,
+  coloredPips = false,
 }) {
   const isVertical = orientation === "vertical";
   // Integer pixels keep pips sharp when the train is dense.
@@ -125,6 +128,7 @@ export default function DominoTile({
         pipColor={pipColor}
         facePx={face}
         horizontal={!isVertical}
+        coloredPips={coloredPips}
       />
       <Box
         sx={{
@@ -141,6 +145,7 @@ export default function DominoTile({
         pipColor={pipColor}
         facePx={face}
         horizontal={!isVertical}
+        coloredPips={coloredPips}
       />
     </Box>
   );

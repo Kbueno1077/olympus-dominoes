@@ -38,6 +38,9 @@ import PlayNotesDrawer from "@/modules/Play/PlayNotesDrawer";
 import PlayOpenerDialog from "@/modules/Play/PlayOpenerDialog";
 import PlaySeat from "@/modules/Play/PlaySeat";
 import PlaySetup from "@/modules/Play/PlaySetup";
+import { readColoredPips, saveColoredPips } from "@/lib/play/pipColors";
+import { readTableFelt, saveTableFelt, type TableFelt } from "@/modules/Play/three/felt";
+import { readTileBack, saveTileBack, type TileBack } from "@/modules/Play/three/tileBack";
 import { useTableSound } from "@/modules/Play/three/useTableSound";
 import { woodContainedSx, woodOutlinedSx, woodPaperSx } from "@/modules/Play/woodChrome";
 import PlayTileFlight, {
@@ -47,7 +50,7 @@ import { pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
 import {
   animMsFromLevel,
   botMsFromLevel,
-  PACE_LEVEL_NORMAL,
+  PACE_LEVEL_MAX,
 } from "@/modules/Play/paceLevels";
 import { useTranslation } from "@/i18n/useTranslation";
 import { organizeHand, setConfig } from "@/lib/play/tiles";
@@ -120,6 +123,9 @@ const PLAY_MOBILE_MAX_PX = 768;
 export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   const immersive = table === "3d";
   const sound = useTableSound(immersive);
+  const [felt, setFelt] = useState<TableFelt>(() => immersive ? readTableFelt() : "green");
+  const [tileBack, setTileBack] = useState<TileBack>(() => immersive ? readTileBack() : "classic");
+  const [coloredPips, setColoredPips] = useState(() => immersive ? readColoredPips() : false);
   const playSound = sound.play;
   const { t } = useTranslation();
   const narrowWidth = useMediaQuery(`(max-width:${PLAY_MOBILE_MAX_PX - 1}px)`);
@@ -150,10 +156,10 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   const [configOpen, setConfigOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [botDelayMs, setBotDelayMs] = useState(() =>
-    botMsFromLevel(PACE_LEVEL_NORMAL)
+    botMsFromLevel(PACE_LEVEL_MAX)
   );
   const [botBrain, setBotBrain] = useState<BotBrainId>(() => readBotBrain());
-  const [animMs, setAnimMs] = useState(() => animMsFromLevel(PACE_LEVEL_NORMAL));
+  const [animMs, setAnimMs] = useState(() => animMsFromLevel(PACE_LEVEL_MAX));
   const botBrainRef = useRef(botBrain);
   botBrainRef.current = botBrain;
   const [autoPass, setAutoPass] = useState(() => {
@@ -265,13 +271,14 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
       const token = passFlashTokenRef.current + 1;
       passFlashTokenRef.current = token;
       setPassFlash({ seatIndex, nameKey, token });
+      playSound("knock");
       clearPassFlashTimer();
       passFlashTimerRef.current = window.setTimeout(() => {
         setPassFlash((cur) => (cur?.token === token ? null : cur));
         passFlashTimerRef.current = null;
       }, 2000);
     },
-    [clearPassFlashTimer]
+    [clearPassFlashTimer, playSound]
   );
 
   const start = useCallback(() => {
@@ -826,6 +833,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
             position={pos}
             isWinner={isWinner}
             compact={compact}
+            coloredPips={immersive && coloredPips}
           />
         );
       });
@@ -962,6 +970,9 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   >
                     <PlayChain
                       presentation={immersive ? {
+                        felt,
+                        tileBack,
+                        coloredPips,
                         racks: handsHidden || peekTable ? null : {
                           top: seatByPosition.top?.hand.length ?? 0,
                           left: seatByPosition.left?.hand.length ?? 0,
@@ -983,6 +994,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                       flyingTileId={
                         pendingFlight?.tileId ?? flight?.tileId ?? null
                       }
+                      coloredPips={immersive && coloredPips}
                       tileScale={tileScale}
                       playedFaceScale={immersive && narrowWidth ? 0.69 : 1}
                       narrow={immersive && narrowWidth}
@@ -1626,6 +1638,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                 onArm={handleArmTile}
                 onDropSide={handleDropSide}
                 compact={compact}
+                coloredPips={immersive && coloredPips}
                 onReorder={handleReorderHand}
                 handSlots={setConfig(game.setId).tilesPerHand}
               />
@@ -1694,6 +1707,27 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
         onClose={() => setConfigOpen(false)}
         wood={immersive}
         sound={immersive ? sound : undefined}
+        felt={immersive ? {
+          value: felt,
+          onChange: (next) => {
+            setFelt(next);
+            saveTableFelt(next);
+          },
+        } : undefined}
+        tileBack={immersive ? {
+          value: tileBack,
+          onChange: (next) => {
+            setTileBack(next);
+            saveTileBack(next);
+          },
+        } : undefined}
+        coloredPips={immersive ? {
+          enabled: coloredPips,
+          onChange: (next) => {
+            setColoredPips(next);
+            saveColoredPips(next);
+          },
+        } : undefined}
         pace={{
           botDelayMs,
           onBotDelay: setBotDelayMs,
