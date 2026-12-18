@@ -5,12 +5,24 @@ import type { BotBrainId } from "@/lib/play/botBrain";
 import type { DominoSetId, DrawRuleId, PlayModeId } from "@/lib/play/types";
 import { useTranslation } from "@/i18n/useTranslation";
 import PlayPaceSliders from "@/modules/Play/PlayPaceSliders";
+import {
+  animLevelFromMs,
+  animMsFromLevel,
+  botLevelFromMs,
+  botMsFromLevel,
+  nearestPaceLevel,
+  PACE_SPEEDS,
+  type PaceSpeedLabelKey,
+} from "@/modules/Play/paceLevels";
 import { pressableSx, tapFeedback } from "@/modules/Play/pressFeedback";
 import { woodContainedSx, woodMute, woodPaperSx, woodToggleRootSx } from "@/modules/Play/woodChrome";
+import AccessTimeOutlined from "@mui/icons-material/AccessTimeOutlined";
 import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import FastForwardOutlined from "@mui/icons-material/FastForwardOutlined";
 import FlagOutlined from "@mui/icons-material/FlagOutlined";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
+import HourglassBottomOutlined from "@mui/icons-material/HourglassBottomOutlined";
 import LooksTwoOutlined from "@mui/icons-material/LooksTwoOutlined";
 import PeopleOutlined from "@mui/icons-material/PeopleOutlined";
 import PersonOutlined from "@mui/icons-material/PersonOutlined";
@@ -32,7 +44,7 @@ import {
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 
 type Props = {
   immersive?: boolean;
@@ -366,6 +378,430 @@ function setRuleKeys(setId: DominoSetId): string[] {
   }
 }
 
+function paceChoiceIcon(key: PaceSpeedLabelKey) {
+  switch (key) {
+    case "playSpeedSlow":
+      return <HourglassBottomOutlined />;
+    case "playSpeedNormal":
+      return <AccessTimeOutlined />;
+    case "playSpeedFast":
+      return <FastForwardOutlined />;
+    default: {
+      const _exhaustive: never = key;
+      return _exhaustive;
+    }
+  }
+}
+
+const railLabelSx = {
+  m: 0,
+  fontSize: 11,
+  fontWeight: 700,
+  letterSpacing: "0.14em",
+  textTransform: "uppercase",
+  color: "#e8c27a",
+} as const;
+
+const railTrackSx = {
+  display: "grid",
+  gap: "3px",
+  p: "3px",
+  borderRadius: "12px",
+  background: "linear-gradient(180deg, #1a100c, #120c09)",
+  boxShadow: "inset 0 1px 0 #5c3a24, inset 0 0 0 1px #6b4428",
+} as const;
+
+function railSegmentSx(selected: boolean) {
+  return {
+    m: 0,
+    border: 0,
+    cursor: "pointer",
+    minHeight: 40,
+    px: 0.75,
+    borderRadius: "9px",
+    font: "inherit",
+    fontSize: 14,
+    fontWeight: 700,
+    lineHeight: 1.2,
+    color: selected ? "#1c110e" : "#efe1bf",
+    background: selected
+      ? "linear-gradient(180deg, #f6e0b4, #e8c27a)"
+      : "transparent",
+    boxShadow: selected ? "inset 0 1px 0 #fff6dc" : "none",
+    WebkitTapHighlightColor: "transparent",
+    "&:hover": {
+      background: selected
+        ? "linear-gradient(180deg, #ffe7bc, #f0cc8a)"
+        : "#ffffff14",
+    },
+  };
+}
+
+function ChoiceRail<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  template,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string; icon?: ReactNode }[];
+  onChange: (value: T) => void;
+  template?: { xs: string; sm: string };
+}) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", sm: "11rem 1fr" },
+        gap: { xs: 0.6, sm: 1.25 },
+        alignItems: "center",
+      }}
+    >
+      <Typography component="p" sx={railLabelSx}>
+        {label}
+      </Typography>
+      <Box
+        sx={{
+          ...railTrackSx,
+          gridTemplateColumns: template ?? `repeat(${options.length}, minmax(0, 1fr))`,
+        }}
+      >
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <Box
+              key={String(option.value)}
+              component="button"
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onChange(option.value)}
+              sx={{
+                ...railSegmentSx(selected),
+                display: "flex",
+                width: "100%",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 0.6,
+              }}
+            >
+              {option.icon ? (
+                <Box
+                  aria-hidden
+                  sx={{ display: "flex", "& .MuiSvgIcon-root": { fontSize: 18 } }}
+                >
+                  {option.icon}
+                </Box>
+              ) : null}
+              {option.label}
+            </Box>
+          );
+        })}
+      </Box>
+    </Box>
+  );
+}
+
+function RailHint({ children }: { children: ReactNode }) {
+  return (
+    <Typography
+      variant="body2"
+      sx={{
+        color: woodMute,
+        display: "block",
+        mt: -0.25,
+        pl: { sm: "12.25rem" },
+        lineHeight: 1.4,
+      }}
+    >
+      {children}
+    </Typography>
+  );
+}
+
+function ImmersiveRails({
+  modeId,
+  setId,
+  maxPoints,
+  drawRule,
+  botBrain,
+  botDelayMs,
+  animMs,
+  onMode,
+  onSet,
+  onMaxPoints,
+  onDrawRule,
+  onBotBrain,
+  onBotDelay,
+  onAnimMs,
+}: Pick<
+  Props,
+  | "modeId"
+  | "setId"
+  | "maxPoints"
+  | "drawRule"
+  | "botBrain"
+  | "botDelayMs"
+  | "animMs"
+  | "onMode"
+  | "onSet"
+  | "onMaxPoints"
+  | "onDrawRule"
+  | "onBotBrain"
+  | "onBotDelay"
+  | "onAnimMs"
+>) {
+  const { t } = useTranslation();
+  const isPresetTarget = (TARGETS as readonly number[]).includes(maxPoints);
+  const [firstToDraft, setFirstToDraft] = useState(
+    isPresetTarget ? "" : String(maxPoints)
+  );
+
+  useEffect(() => {
+    setFirstToDraft(isPresetTarget ? "" : String(maxPoints));
+  }, [maxPoints, isPresetTarget]);
+
+  const commitFirstTo = (raw: string) => {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) {
+      setFirstToDraft(isPresetTarget ? "" : String(maxPoints));
+      return;
+    }
+    onMaxPoints(Math.max(FIRST_TO_MIN, parsed));
+  };
+
+  const ruleKeys = setRuleKeys(setId);
+  const rulesSummary = (() => {
+    switch (setId) {
+      case "double_six":
+        return t("playRulesSummarySix");
+      case "double_nine":
+        return t("playRulesSummaryNine");
+      default: {
+        const _exhaustive: never = setId;
+        return _exhaustive;
+      }
+    }
+  })();
+  const selectedDraw = drawRuleCopy(drawRule);
+  const botHint = brainHintKey(botBrain);
+
+  return (
+    <Stack spacing={1.35}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "11rem 1fr" },
+          gap: { xs: 0.6, sm: 1.25 },
+          alignItems: "center",
+        }}
+      >
+        <Typography component="p" sx={railLabelSx}>
+          {t("mode")}
+        </Typography>
+        <Box sx={{ ...railTrackSx, gridTemplateColumns: "1fr 1fr" }}>
+          {(
+            [
+              { id: "double_nine" as const, pips: 9, count: "55" },
+              { id: "double_six" as const, pips: 6, count: "28" },
+            ] as const
+          ).map((set) => {
+            const selected = setId === set.id;
+            return (
+              <Box
+                key={set.id}
+                component="button"
+                type="button"
+                aria-pressed={selected}
+                aria-label={t("tileSetOption", { n: set.count })}
+                onClick={() => onSet(set.id)}
+                sx={{
+                  ...railSegmentSx(selected),
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 1,
+                  minHeight: 52,
+                }}
+              >
+                <DominoTile top={set.pips} bottom={set.pips} size={18} />
+                <Box component="span">{t("tileSetOption", { n: set.count })}</Box>
+              </Box>
+            );
+          })}
+        </Box>
+      </Box>
+
+      <Accordion
+        disableGutters
+        elevation={0}
+        sx={{
+          bgcolor: "transparent",
+          boxShadow: "none",
+          "&:before": { display: "none" },
+        }}
+      >
+        <AccordionSummary
+          expandIcon={<ExpandMoreIcon sx={{ fontSize: 18, color: "#e8c27a" }} />}
+          sx={{
+            minHeight: 32,
+            px: { sm: "12.25rem" },
+            "&.Mui-expanded": { minHeight: 32 },
+            "& .MuiAccordionSummary-content": {
+              my: 0.25,
+              "&.Mui-expanded": { my: 0.25 },
+            },
+          }}
+        >
+          <Typography variant="caption" sx={{ color: woodMute }}>
+            {t("playRulesTitle")} · {rulesSummary}
+          </Typography>
+        </AccordionSummary>
+        <AccordionDetails sx={{ px: { sm: "12.25rem" }, pt: 0, pb: 0.5 }}>
+          <Stack spacing={0.85}>
+            {ruleKeys.map((key) => (
+              <Stack key={key} direction="row" spacing={1} alignItems="flex-start">
+                <Box
+                  sx={{
+                    width: 5,
+                    height: 5,
+                    mt: "6px",
+                    borderRadius: "50%",
+                    bgcolor: "#e8c27a",
+                    flexShrink: 0,
+                  }}
+                />
+                <Typography variant="caption" sx={{ color: woodMute, lineHeight: 1.45 }}>
+                  {t(key)}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        </AccordionDetails>
+      </Accordion>
+
+      <ChoiceRail
+        label={t("format")}
+        value={modeId}
+        onChange={onMode}
+        options={MODE_IDS.map((id) => ({
+          value: id,
+          label: t(modeTitleKey(id)),
+          icon: modeChoiceIcon(id),
+        }))}
+      />
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "11rem 1fr" },
+          gap: { xs: 0.6, sm: 1.25 },
+          alignItems: "center",
+        }}
+      >
+        <Typography component="p" sx={railLabelSx}>
+          {t("playFirstToLabel")}
+        </Typography>
+        <Box sx={{ ...railTrackSx, gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+          {TARGETS.map((preset) => {
+            const selected = maxPoints === preset;
+            return (
+              <Box
+                key={preset}
+                component="button"
+                type="button"
+                aria-pressed={selected}
+                onClick={() => onMaxPoints(preset)}
+                sx={railSegmentSx(selected)}
+              >
+                {preset}
+              </Box>
+            );
+          })}
+          <Box
+            component="input"
+            type="number"
+            inputMode="numeric"
+            min={FIRST_TO_MIN}
+            aria-label={t("playFirstToCustom")}
+            placeholder={t("playFirstToCustom")}
+            value={firstToDraft}
+            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+              setFirstToDraft(event.target.value)
+            }
+            onBlur={() => commitFirstTo(firstToDraft)}
+            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+              if (event.key === "Enter") {
+                commitFirstTo(firstToDraft);
+                event.currentTarget.blur();
+              }
+            }}
+            sx={{
+              ...railSegmentSx(!isPresetTarget),
+              width: "100%",
+              textAlign: "center",
+              "&::placeholder": {
+                color: isPresetTarget ? "#cbb892" : "#6a4a28",
+                opacity: 1,
+              },
+            }}
+          />
+        </Box>
+      </Box>
+
+      <ChoiceRail
+        label={t("playConfigBotBrain")}
+        value={botBrain}
+        onChange={onBotBrain}
+        options={[
+          { value: "pimc" as const, label: t("playBotBrainPimc"), icon: brainIcon("pimc") },
+          {
+            value: "table_sense" as const,
+            label: t("playBotBrainTableSense"),
+            icon: brainIcon("table_sense"),
+          },
+        ]}
+      />
+      <RailHint>{t(botHint)}</RailHint>
+
+      <ChoiceRail
+        label={t("playDrawRule")}
+        value={drawRule}
+        onChange={onDrawRule}
+        template={{ xs: "1fr 1fr", sm: "repeat(4, minmax(0, 1fr))" }}
+        options={DRAW_RULE_IDS.map((id) => ({
+          value: id,
+          label: t(drawRuleCopy(id).titleKey),
+          icon: drawRuleIcon(id),
+        }))}
+      />
+      <RailHint>{t(selectedDraw.bodyKey)}</RailHint>
+
+      <ChoiceRail
+        label={t("playBotSpeed")}
+        value={nearestPaceLevel(botLevelFromMs(botDelayMs))}
+        onChange={(level) => onBotDelay(botMsFromLevel(level))}
+        options={PACE_SPEEDS.map((speed) => ({
+          value: speed.level,
+          label: t(speed.labelKey),
+          icon: paceChoiceIcon(speed.labelKey),
+        }))}
+      />
+      <ChoiceRail
+        label={t("playAnimSpeed")}
+        value={nearestPaceLevel(animLevelFromMs(animMs))}
+        onChange={(level) => onAnimMs(animMsFromLevel(level))}
+        options={PACE_SPEEDS.map((speed) => ({
+          value: speed.level,
+          label: t(speed.labelKey),
+          icon: paceChoiceIcon(speed.labelKey),
+        }))}
+      />
+    </Stack>
+  );
+}
+
 export default function PlaySetup({
   immersive = false,
   modeId,
@@ -472,6 +908,25 @@ export default function PlaySetup({
           </Typography>
         </Box>
 
+        {immersive ? (
+          <ImmersiveRails
+            modeId={modeId}
+            setId={setId}
+            maxPoints={maxPoints}
+            drawRule={drawRule}
+            botBrain={botBrain}
+            botDelayMs={botDelayMs}
+            animMs={animMs}
+            onMode={onMode}
+            onSet={onSet}
+            onMaxPoints={onMaxPoints}
+            onDrawRule={onDrawRule}
+            onBotBrain={onBotBrain}
+            onBotDelay={onBotDelay}
+            onAnimMs={onAnimMs}
+          />
+        ) : (
+        <>
         <Box
           sx={{
             display: "grid",
@@ -729,6 +1184,8 @@ export default function PlaySetup({
             onAnimMs={onAnimMs}
           />
         </SetupSection>
+        </>
+        )}
 
         <Button
           variant="contained"

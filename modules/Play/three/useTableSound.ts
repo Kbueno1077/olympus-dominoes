@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const SOUND_KEY = "olympus-play-3d-sound";
-type Sound = "deal" | "pick" | "place" | "slam";
+type Sound = "deal" | "pick" | "place" | "slam" | "knock";
 
 // Short, inharmonic bone clicks over a slower wooden tabletop resonance.
 function makeHit(context: AudioContext, slam: boolean) {
@@ -22,10 +22,27 @@ function makeHit(context: AudioContext, slam: boolean) {
   return buffer;
 }
 
+/** A knuckle on the table rail: a short thud with a woody ring. */
+function makeKnock(context: AudioContext) {
+  const rate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.ceil(rate * 0.14), rate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate;
+    const phase = 2 * Math.PI * t;
+    const attack = (Math.random() * 2 - 1) * Math.exp(-t * 260);
+    const knuckle = Math.sin(phase * 168) * Math.exp(-t * 26);
+    const wood = Math.sin(phase * 390) * Math.exp(-t * 18);
+    samples[i] = 0.42 * attack + 0.38 * knuckle + 0.22 * wood;
+  }
+  return buffer;
+}
+
 function createSounds() {
   const context = new AudioContext();
   const click = makeHit(context, false);
   const bang = makeHit(context, true);
+  const knock = makeKnock(context);
   function hit(buffer: AudioBuffer, volume: number, pitch: number, delay = 0) {
     const source = context.createBufferSource();
     const gain = context.createGain();
@@ -52,6 +69,10 @@ function createSounds() {
         case "slam":
           hit(bang, 0.95, 1);
           hit(click, 0.4, 0.78, 0.075);
+          break;
+        case "knock":
+          hit(knock, 0.72, 0.94);
+          hit(knock, 0.58, 1.06, 0.2);
           break;
         default: {
           const exhaustive: never = sound;

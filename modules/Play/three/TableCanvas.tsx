@@ -6,11 +6,16 @@ import type { TablePose, TableView } from "@/lib/play/tableView";
 import type { TileFlight } from "../PlayTileFlight";
 import { useLayoutEffect, useRef } from "react";
 import { WebGLRenderer } from "three";
+import type { TableFelt } from "./felt";
+import type { TileBack } from "./tileBack";
 import { createTable, type RackCounts } from "./tableScene";
 
 export type SceneStatus = "loading" | "ready" | "fallback";
 
 export type TablePresentation = {
+  felt: TableFelt;
+  tileBack: TileBack;
+  coloredPips: boolean;
   racks: RackCounts | null;
   flight: TileFlight | null;
   slam: boolean;
@@ -28,7 +33,7 @@ type Props = TablePresentation & {
 };
 
 export default function TableCanvas({
-  view, pose, tiles, flyingId, racks, flight, slam, durationMs, onImpact, onComplete, onStatus,
+  view, pose, felt, tileBack, coloredPips, tiles, flyingId, racks, flight, slam, durationMs, onImpact, onComplete, onStatus,
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<WebGLRenderer | null>(null);
@@ -72,9 +77,15 @@ export default function TableCanvas({
   useLayoutEffect(() => {
     const scene = table.current;
     if (!scene) return;
-    scene.setPose(pose);
-    scene.render();
-  }, [pose]);
+    try {
+      scene.setFelt(felt);
+      scene.setBack(tileBack);
+      scene.setPose(pose);
+      scene.render();
+    } catch {
+      onStatus("fallback");
+    }
+  }, [felt, tileBack, pose, onStatus]);
 
   // No render loop while a player is thinking. Only a moving bone needs frames.
   useLayoutEffect(() => {
@@ -86,7 +97,7 @@ export default function TableCanvas({
       && Math.abs(box.clientWidth - view.width) <= 1
       && Math.abs(box.clientHeight - view.height) <= 1;
     try {
-      const piece = scene.place(tiles, { top, left, right }, flyingId);
+      const piece = scene.place(tiles, { top, left, right }, flyingId, coloredPips);
       scene.render();
       if (fits(canvas.current)) onStatus("ready");
       else {
@@ -136,7 +147,7 @@ export default function TableCanvas({
       cancelAnimationFrame(frame);
       cancelAnimationFrame(reveal);
     };
-  }, [view, tiles, top, left, right, flight, flyingId, slam, durationMs, onImpact, onComplete, onStatus]);
+  }, [view, tiles, top, left, right, coloredPips, flight, flyingId, slam, durationMs, onImpact, onComplete, onStatus]);
 
   return (
     <canvas

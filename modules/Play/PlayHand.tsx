@@ -13,6 +13,7 @@ export const DRAG_TILE_MIME = "application/x-olympus-tile";
 
 type Props = {
   immersive?: boolean;
+  coloredPips?: boolean;
   hand: Tile[];
   legal: LegalMove[];
   selectedId: string | null;
@@ -210,6 +211,7 @@ function HandPocket({ face }: { face: number }) {
  */
 export default function PlayHand({
   immersive = false,
+  coloredPips = false,
   hand,
   legal,
   selectedId,
@@ -526,9 +528,7 @@ export default function PlayHand({
           display: "flex",
           alignItems: "flex-end",
           justifyContent: immersive ? "safe center" : "center",
-          overflowX: "auto",
-          overflowY: "visible",
-          WebkitOverflowScrolling: "touch",
+          overflow: "visible",
         }}
       >
         {hand.length === 0 ? (
@@ -751,6 +751,7 @@ export default function PlayHand({
                           bottom={activeTurns[tile.id].bottom}
                           size={face}
                           highContrast
+                          coloredPips={coloredPips}
                           sx={boneSx(immersive)}
                         />
                       </motion.div>
@@ -760,6 +761,7 @@ export default function PlayHand({
                         bottom={faces.bottom}
                         size={face}
                         highContrast
+                        coloredPips={coloredPips}
                         sx={boneSx(immersive)}
                       />
                     )}
@@ -820,6 +822,7 @@ export default function PlayHand({
             bottom={pointerDrag.bottom}
             size={face}
             highContrast
+            coloredPips={coloredPips}
             sx={boneSx(immersive)}
           />
         </motion.div>

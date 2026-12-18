@@ -11,6 +11,7 @@ import { layoutTableChain, LEVEL, tableView, TILE_DEPTH } from "@/lib/play/table
 import type { ChainSide, PlacedTile } from "@/lib/play/types";
 import { useTranslation } from "@/i18n/useTranslation";
 import PlayTileFlight from "./PlayTileFlight";
+import FeltCanvas from "./three/FeltCanvas";
 import type { SceneStatus, TablePresentation } from "./three/TableCanvas";
 import TableCorners from "./three/TableCorners";
 import CameraswitchOutlined from "@mui/icons-material/CameraswitchOutlined";
@@ -42,6 +43,7 @@ type Props = {
   activeSides?: ChainSide[];
   /** Hide while a fly-in animation covers this tile. */
   flyingTileId?: string | null;
+  coloredPips?: boolean;
   /**
    * Board tile density:
    * - portrait: ~30% smaller than original (phones upright)
@@ -71,6 +73,7 @@ export default function PlayChain({
   onTapSide,
   activeSides = [],
   flyingTileId = null,
+  coloredPips = false,
   tileScale = "default",
   playedFaceScale = 1,
   narrow = false,
@@ -248,6 +251,9 @@ export default function PlayChain({
           onStatus={setStatus}
         />
       )}
+      {presentation && status === "fallback" && (
+        <FeltCanvas felt={presentation.felt} width={boardW} height={boardH} />
+      )}
       {presentation?.flight && status === "fallback" && (
         <PlayTileFlight
           flight={presentation.flight}
@@ -420,6 +426,7 @@ export default function PlayChain({
                     size={face}
                     orientation={laid.orientation}
                     highContrast
+                    coloredPips={coloredPips}
                   />
                 )}
               </Box>
