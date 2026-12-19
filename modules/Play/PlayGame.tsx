@@ -133,7 +133,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   const landscapePhone = useMediaQuery(
     `(max-height: 500px) and (min-width: ${PLAY_MOBILE_MAX_PX}px)`
   );
-  const [tableFrame, setTableFrame] = useState<HTMLDivElement | null>(null);
+  const [cameraSlot, setCameraSlot] = useState<HTMLDivElement | null>(null);
   const compact = narrowWidth || shortHeight || landscapePhone;
   const tileScale =
     landscapePhone
@@ -151,6 +151,12 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   const [match, setMatch] = useState<MatchSnapshot | null>(null);
   const setPlayTableActive = useMatchStore((s) => s.setPlayTableActive);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [handFocusId, setHandFocusId] = useState<string | null>(null);
+  const [sidePromptId, setSidePromptId] = useState<string | null>(null);
+  const handFocusRef = useRef(handFocusId);
+  handFocusRef.current = handFocusId;
+  const sidePromptRef = useRef(sidePromptId);
+  sidePromptRef.current = sidePromptId;
   const [logOpen, setLogOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
@@ -535,7 +541,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   };
 
   /** One tap rotates the bone. A second tap plays it when the side is clear. */
-  const DOUBLE_TAP_MS = 240;
+  const DOUBLE_TAP_MS = 180;
   const lastSelectRef = useRef<{ id: string; at: number } | null>(null);
   const flipTimerRef = useRef<{ id: string; timer: number } | null>(null);
   const handleSelectTile = (tileId: string) => {
@@ -666,6 +672,247 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
       return withGame(current, { ...g, seats });
     });
   };
+
+  /** Keyboard: arrows move, one space turns, two spaces play, space+arrows reorder. */
+  const KEY_DOUBLE_MS = 400;
+  const keyGestureRef = useRef({
+    spaceDown: false,
+    spaceAt: 0,
+    moved: false,
+    played: false,
+    lastSpaceUp: 0,
+    flipTimer: 0,
+  });
+
+  const focusHandTile = (tileId: string) => {
+    handFocusRef.current = tileId;
+    setHandFocusId(tileId);
+    const el = document.querySelector(`[data-hand-tile="${tileId}"]`);
+    if (el instanceof HTMLElement) el.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    const hand = game?.seats[0]?.hand ?? [];
+    if (handFocusId && !hand.some((tile) => tile.id === handFocusId)) {
+      setHandFocusId(null);
+    }
+    if (
+      sidePromptId &&
+      (!humanTurn || !hand.some((tile) => tile.id === sidePromptId))
+    ) {
+      setSidePromptId(null);
+    }
+  }, [game, handFocusId, sidePromptId, humanTurn]);
+
+  useEffect(() => {
+    return () => {
+      const timer = keyGestureRef.current.flipTimer;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!game || game.phase !== "playing") return;
+
+    const clearFlipTimer = () => {
+      const gesture = keyGestureRef.current;
+      if (!gesture.flipTimer) return;
+      window.clearTimeout(gesture.flipTimer);
+      gesture.flipTimer = 0;
+    };
+
+    const keysBlocked = () =>
+      notesOpen || configOpen || leaveOpen || !!game.awaitingOpenerChoice;
+
+    const targetAllowsHandKeys = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return true;
+      if (target.closest("input, textarea, select, [contenteditable='true']")) {
+        return false;
+      }
+      if (target.closest("[role='dialog']") && !target.closest("[data-hand-keys]")) {
+        return false;
+      }
+      const control = target.closest("button, a[href], [role='button']");
+      if (!control) return true;
+      if (control.hasAttribute("data-hand-tile")) return true;
+      if (control.closest("[data-hand-keys]")) return true;
+      return false;
+    };
+
+    const ensureFocus = () => {
+      const hand = game.seats[0].hand;
+      const current = handFocusRef.current;
+      if (current && hand.some((tile) => tile.id === current)) return current;
+      const first = hand[0]?.id ?? null;
+      if (first) focusHandTile(first);
+      return first;
+    };
+
+    const moveFocus = (dir: -1 | 1) => {
+      const hand = game.seats[0].hand;
+      if (hand.length === 0) return;
+      const current = handFocusRef.current;
+      const index = current ? hand.findIndex((tile) => tile.id === current) : -1;
+      const nextIndex =
+        index < 0
+          ? dir === 1
+            ? 0
+            : hand.length - 1
+          : Math.max(0, Math.min(hand.length - 1, index + dir));
+      focusHandTile(hand[nextIndex].id);
+    };
+
+    const reorderFocused = (dir: -1 | 1) => {
+      const hand = game.seats[0].hand;
+      const id = ensureFocus();
+      if (!id) return;
+      const index = hand.findIndex((tile) => tile.id === id);
+      const to = index + dir;
+      if (index < 0 || to < 0 || to >= hand.length) return;
+      handleReorderHand(index, to);
+    };
+
+    const playFocused = (tileId: string) => {
+      if (!humanTurn) {
+        handleFlipHandTile(tileId);
+        return;
+      }
+      const moves = legal.filter((move) => move.tileId === tileId);
+      if (moves.length === 0) {
+        handleFlipHandTile(tileId);
+        return;
+      }
+      const side = autoPlaySide(moves, openEnds(game.chain));
+      if (side) {
+        setSidePromptId(null);
+        commitMove(side, tileId);
+        return;
+      }
+      setSelectedId(tileId);
+      sidePromptRef.current = tileId;
+      setSidePromptId(tileId);
+    };
+
+    const choosePromptSide = (side: ChainSide) => {
+      const tileId = sidePromptRef.current;
+      if (!tileId || !humanTurn) return;
+      const legalSide = legal.some(
+        (move) => move.tileId === tileId && move.side === side
+      );
+      if (!legalSide) return;
+      sidePromptRef.current = null;
+      setSidePromptId(null);
+      commitMove(side, tileId);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (keysBlocked()) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      if (sidePromptRef.current) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          sidePromptRef.current = null;
+          setSidePromptId(null);
+          setSelectedId(null);
+          return;
+        }
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          choosePromptSide(event.key === "ArrowLeft" ? "left" : "right");
+          return;
+        }
+        if (event.key === " " || event.code === "Space") {
+          event.preventDefault();
+        }
+        return;
+      }
+
+      const inField =
+        event.target instanceof HTMLElement &&
+        !!event.target.closest("input, textarea, select, [contenteditable='true']");
+      if (inField) return;
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.closest("[role='dialog']")
+      ) {
+        return;
+      }
+
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        const dir = event.key === "ArrowLeft" ? -1 : 1;
+        if (keyGestureRef.current.spaceDown) {
+          keyGestureRef.current.moved = true;
+          keyGestureRef.current.lastSpaceUp = 0;
+          clearFlipTimer();
+          reorderFocused(dir);
+        } else {
+          moveFocus(dir);
+        }
+        return;
+      }
+
+      if (!targetAllowsHandKeys(event.target)) return;
+      if (event.key !== " " && event.code !== "Space") return;
+      event.preventDefault();
+      if (event.repeat) return;
+      const tileId = ensureFocus();
+      if (!tileId) return;
+      const gesture = keyGestureRef.current;
+      const now = Date.now();
+      gesture.spaceDown = true;
+      gesture.spaceAt = now;
+      gesture.moved = false;
+      gesture.played = false;
+      if (now - gesture.lastSpaceUp <= KEY_DOUBLE_MS) {
+        clearFlipTimer();
+        gesture.played = true;
+        gesture.lastSpaceUp = 0;
+        playFocused(tileId);
+      }
+    };
+
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key !== " " && event.code !== "Space") return;
+      const gesture = keyGestureRef.current;
+      if (!gesture.spaceDown) return;
+      gesture.spaceDown = false;
+      if (gesture.played || gesture.moved || sidePromptRef.current) {
+        gesture.moved = false;
+        gesture.played = false;
+        return;
+      }
+      const tileId = handFocusRef.current;
+      if (!tileId) return;
+      const held = Date.now() - gesture.spaceAt;
+      gesture.lastSpaceUp = Date.now();
+      clearFlipTimer();
+      if (held >= KEY_DOUBLE_MS) {
+        handleFlipHandTile(tileId);
+        return;
+      }
+      gesture.flipTimer = window.setTimeout(() => {
+        gesture.flipTimer = 0;
+        handleFlipHandTile(tileId);
+      }, KEY_DOUBLE_MS - held);
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+    };
+  }, [
+    game,
+    humanTurn,
+    legal,
+    notesOpen,
+    configOpen,
+    leaveOpen,
+    commitMove,
+  ]);
 
   const handleChooseOpener = (seatIndex: number) => {
     setMatch((current) => {
@@ -946,7 +1193,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                 }}
               >
                 <Box
-                  ref={setTableFrame}
                   sx={{
                     position: "relative",
                     flex: "1 1 0",
@@ -998,7 +1244,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                       tileScale={tileScale}
                       playedFaceScale={immersive && narrowWidth ? 0.69 : 1}
                       narrow={immersive && narrowWidth}
-                      controlsRoot={tableFrame}
+                      cameraSlot={immersive ? cameraSlot : null}
                     />
                   </Box>
 
@@ -1527,6 +1773,17 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                     justifyContent="flex-end"
                     sx={{ justifySelf: "end" }}
                   >
+                    {immersive && (
+                      <Box
+                        ref={setCameraSlot}
+                        sx={{
+                          display: "flex",
+                          width: actionWidth,
+                          height: actionHeight,
+                          "& > span": { display: "flex", width: "100%", height: "100%" },
+                        }}
+                      />
+                    )}
                     <Tooltip title={t("playScorepad")}>
                     <IconButton
                       size="small"
@@ -1576,11 +1833,11 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                       sx={{
                         ...pressableSx,
                         ...actionIconSx,
-                        color: "#FBF5E9",
-                        backgroundColor: "#B4542F",
-                        border: "1px solid #8C3E20",
+                        color: immersive ? "#ffe9b8" : "#FBF5E9",
+                        backgroundColor: immersive ? "#132723" : "#B4542F",
+                        border: `1px solid ${immersive ? "#b89251" : "#8C3E20"}`,
                         "&:hover": {
-                          backgroundColor: "#C4653C",
+                          backgroundColor: immersive ? "#225248" : "#C4653C",
                         },
                       }}
                     >
@@ -1625,16 +1882,78 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                 display: "flex",
                 justifyContent: "center",
                 position: "relative",
-                zIndex: selectedId ? 25 : 2,
+                zIndex: selectedId || handFocusId || sidePromptId ? 25 : 2,
               }}
             >
+              {sidePromptId && (
+                <Box
+                  data-hand-keys=""
+                  role="dialog"
+                  aria-label={t("playKeyboardEndPrompt")}
+                  sx={{
+                    position: "absolute",
+                    bottom: "100%",
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    mb: 1,
+                    zIndex: 32,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.75,
+                    px: 1.25,
+                    py: 0.75,
+                    borderRadius: 1,
+                    pointerEvents: "auto",
+                    color: immersive ? "#fff6dc" : "#1A120C",
+                    backgroundColor: immersive ? "#241611" : "#FBF5E9",
+                    border: `1px solid ${immersive ? "#b89251" : "#C4B49A"}`,
+                    boxShadow: "0 8px 18px rgba(20, 12, 8, 0.28)",
+                  }}
+                >
+                  <Typography sx={{ fontSize: compact ? 11 : 13, fontWeight: 700, pr: 0.5 }}>
+                    {t("playKeyboardEndPrompt")}
+                  </Typography>
+                  {(["left", "right"] as const).map((side) => (
+                    <Button
+                      key={side}
+                      size="small"
+                      onPointerDown={tapFeedback}
+                      onClick={() => {
+                        if (!legal.some((move) => move.tileId === sidePromptId && move.side === side)) {
+                          return;
+                        }
+                        sidePromptRef.current = null;
+                        setSidePromptId(null);
+                        commitMove(side, sidePromptId);
+                      }}
+                      sx={{
+                        ...pressableSx,
+                        minWidth: compact ? 52 : 72,
+                        fontWeight: 800,
+                        color: immersive ? "#1c110e" : "#1A120C",
+                        backgroundColor: immersive ? "#e8c27a" : "#F4E4C4",
+                        "&:hover": {
+                          backgroundColor: immersive ? "#f3d7a0" : "#FFF6E4",
+                        },
+                      }}
+                    >
+                      {side === "left" ? t("playKeyboardLeft") : t("playKeyboardRight")}
+                    </Button>
+                  ))}
+                </Box>
+              )}
               <PlayHand
                 immersive={immersive}
                 hand={game.seats[0].hand}
                 legal={legal}
                 selectedId={selectedId}
+                focusedId={handFocusId}
                 disabled={!humanTurn}
                 onSelect={handleSelectTile}
+                onFocusTile={(tileId) => {
+                  handFocusRef.current = tileId;
+                  setHandFocusId(tileId);
+                }}
                 onArm={handleArmTile}
                 onDropSide={handleDropSide}
                 compact={compact}

@@ -53,10 +53,10 @@ type Props = {
   tileScale?: "default" | "portrait" | "landscape";
   /** Starting size of 3D tiles already on the table. Narrow phones use 0.69. */
   playedFaceScale?: number;
-  /** Phone-width 3D table: keep end buttons and the camera control off the tiles and seats. */
+  /** Phone-width 3D table: keep end buttons off the tiles and seats. */
   narrow?: boolean;
-  /** Stacking parent for the camera control, above the seat chips. */
-  controlsRoot?: HTMLElement | null;
+  /** Action bar, immediately left of the notepad. */
+  cameraSlot?: HTMLElement | null;
 };
 
 /**
@@ -77,7 +77,7 @@ export default function PlayChain({
   tileScale = "default",
   playedFaceScale = 1,
   narrow = false,
-  controlsRoot = null,
+  cameraSlot = null,
 }: Props) {
   const { t } = useTranslation();
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -302,32 +302,37 @@ export default function PlayChain({
       {status === "ready" && pose && (
         <TableCorners pose={pose} tilt={tilt} onTilt={setTilt} />
       )}
-      {status === "ready" && (() => {
-        const control = (
-          <Tooltip title={cameraLabel}>
-            <IconButton
-              aria-label={cameraLabel}
-              onClick={() => {
-                setTilt(LEVEL);
-                setOverhead((v) => !v);
-              }}
-              disabled={!!flyingTileId}
-              sx={{
-                position: "absolute",
-                zIndex: 6,
-                color: "#ffe9b8", bgcolor: "#132723", border: "1px solid #b89251",
-                "&:hover": { bgcolor: "#225248" },
-                ...(narrow
-                  ? { left: "50%", bottom: 18, transform: "translateX(-50%)" }
-                  : { right: "18%", top: 6 }),
-              }}
-            >
-              <CameraswitchOutlined fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        );
-        return controlsRoot ? createPortal(control, controlsRoot) : control;
-      })()}
+      {status === "ready" && cameraSlot && createPortal(
+        <Tooltip title={cameraLabel}>
+          <span>
+          <IconButton
+            aria-label={cameraLabel}
+            onClick={() => {
+              setTilt(LEVEL);
+              setOverhead((v) => !v);
+            }}
+            disabled={!!flyingTileId}
+            size="small"
+            sx={{
+              width: "100%",
+              height: "100%",
+              minWidth: 0,
+              minHeight: 0,
+              p: 0,
+              m: 0,
+              borderRadius: 1,
+              color: "#1A120C",
+              bgcolor: "#FBF5E9",
+              border: "1px solid rgba(251,245,233,0.7)",
+              "&:hover": { bgcolor: "#FFFBF3" },
+            }}
+          >
+            <CameraswitchOutlined sx={{ fontSize: narrow ? 12 : 19 }} />
+          </IconButton>
+          </span>
+        </Tooltip>,
+        cameraSlot
+      )}
       {presentation && status === "loading" ? null : chain.length === 0 ? (
         <Box
           component="button"

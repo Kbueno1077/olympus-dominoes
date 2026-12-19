@@ -17,9 +17,13 @@ type Props = {
   hand: Tile[];
   legal: LegalMove[];
   selectedId: string | null;
+  /** Keyboard cursor. Outlined like a selection, without arming a play. */
+  focusedId?: string | null;
   disabled: boolean;
   /** Single / double tap. Parent decides select vs play. */
   onSelect: (tileId: string) => void;
+  /** Pointer landed on this tile, so arrows continue from it. */
+  onFocusTile?: (tileId: string) => void;
   /** Drag start — select only; do not auto-play. */
   onArm?: (tileId: string) => void;
   /** Pointer drop onto board L·R / opening zones (`data-drop-side`). */
@@ -207,7 +211,7 @@ function HandPocket({ face }: { face: number }) {
  * Player rack: tiles stand close on a wooden lip, like a real mesa stand.
  * Mobile: full-bleed width. Desktop: width hugs the opening hand (handSlots).
  * Play: one tap rotates, a second tap plays, drag along the rack reorders,
- * drag onto L or R plays.
+ * drag onto L or R plays. Arrows move the keyboard cursor; space turns or plays.
  */
 export default function PlayHand({
   immersive = false,
@@ -215,8 +219,10 @@ export default function PlayHand({
   hand,
   legal,
   selectedId,
+  focusedId = null,
   disabled,
   onSelect,
+  onFocusTile,
   onArm,
   onDropSide,
   compact = false,
@@ -492,7 +498,7 @@ export default function PlayHand({
       ref={rackRef}
       sx={{
         position: "relative",
-        zIndex: selectedId || pointerDrag ? 30 : 1,
+        zIndex: selectedId || focusedId || pointerDrag ? 30 : 1,
         width: density === "desktop" ? "fit-content" : "100%",
         maxWidth: "100%",
         mx: density === "desktop" ? "auto" : 0,
@@ -573,6 +579,8 @@ export default function PlayHand({
             {hand.map((tile) => {
               const canPlay = playableIds.has(tile.id);
               const selected = selectedId === tile.id;
+              const focused = focusedId === tile.id;
+              const marked = selected || focused;
               const ghosting = pointerDrag?.tileId === tile.id;
               const faces = rackDisplayFaces(tile);
               return (
@@ -581,7 +589,7 @@ export default function PlayHand({
                   initial={false}
                   animate={{
                     left: xOf(tile.id),
-                    y: selected && !ghosting ? -lift : 0,
+                    y: marked && !ghosting ? -lift : 0,
                     opacity: ghosting ? 0 : 1,
                   }}
                   transition={{
@@ -592,7 +600,7 @@ export default function PlayHand({
                   style={{
                     position: "absolute",
                     bottom: 0,
-                    zIndex: ghosting ? 0 : activeTurns[tile.id] ? 6 : selected ? 4 : 2,
+                    zIndex: ghosting ? 0 : activeTurns[tile.id] ? 6 : marked ? 4 : 2,
                   }}
                 >
                   <Box
@@ -604,6 +612,7 @@ export default function PlayHand({
                         suppressClickRef.current = false;
                         return;
                       }
+                      onFocusTile?.(tile.id);
                       onSelect(tile.id);
                     }}
                     onPointerDown={(event) => {
@@ -709,7 +718,7 @@ export default function PlayHand({
                         rememberGap(null);
                       }, settleMs);
                     }}
-                    aria-label={`${t("playTileAria", { a: tile.a, b: tile.b })}, ${t("playRearrangeDrag")}, ${t("playFlipTileHint")}${
+                    aria-label={`${t("playTileAria", { a: tile.a, b: tile.b })}, ${t("playRearrangeDrag")}, ${t("playFlipTileHint")}, ${t("playKeyboardHint")}${
                       canPlay ? t("playTilePlayable") : ""
                     }`}
                     data-hand-tile={tile.id}
@@ -720,10 +729,10 @@ export default function PlayHand({
                       background: "transparent",
                       cursor: "grab",
                       opacity: canPlay || disabled ? 1 : 0.72,
-                      filter: selected
+                      filter: marked
                         ? `drop-shadow(0 5px 7px ${alpha("#B4542F", 0.45)})`
                         : `drop-shadow(0 2px 3px ${alpha("#000", 0.35)})`,
-                      outline: selected && !ghosting
+                      outline: marked && !ghosting
                         ? `2px solid ${immersive ? "#ffd479" : alpha("#B4542F", 0.9)}`
                         : "1.5px solid transparent",
                       outlineOffset: 1,
