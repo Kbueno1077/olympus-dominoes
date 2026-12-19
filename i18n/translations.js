@@ -1132,6 +1132,10 @@ const en = {
   playHideOtherHandsHint:
     "Names only, like on a phone, so the table has more space.",
   playFlipTileHint: "tap to flip",
+  playKeyboardHint: "arrows move, space turns, space twice plays",
+  playKeyboardEndPrompt: "Which end?",
+  playKeyboardLeft: "Left",
+  playKeyboardRight: "Right",
   playEmptyHand: "Empty",
   playSeatYou: "You",
   playSeatPartner: "Partner",
@@ -2346,6 +2350,10 @@ const es = {
   playHideOtherHandsHint:
     "Solo los nombres, como en el teléfono, para dejar más espacio en la mesa.",
   playFlipTileHint: "toca para girar",
+  playKeyboardHint: "flechas para mover, espacio para girar, espacio dos veces para jugar",
+  playKeyboardEndPrompt: "¿En qué extremo?",
+  playKeyboardLeft: "Izquierda",
+  playKeyboardRight: "Derecha",
   playEmptyHand: "Vacía",
   playSeatYou: "Tú",
   playSeatPartner: "Pareja",
