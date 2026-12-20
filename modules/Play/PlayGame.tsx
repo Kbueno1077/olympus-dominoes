@@ -26,6 +26,7 @@ import type {
   GameSnapshot,
   LegalMove,
   MatchSnapshot,
+  PlacedTile,
   PlayModeId,
 } from "@/lib/play/types";
 import PlayChain from "@/modules/Play/PlayChain";
@@ -38,11 +39,12 @@ import PlayNotesDrawer from "@/modules/Play/PlayNotesDrawer";
 import PlayOpenerDialog from "@/modules/Play/PlayOpenerDialog";
 import PlaySeat from "@/modules/Play/PlaySeat";
 import PlaySetup from "@/modules/Play/PlaySetup";
+import type { KnockSeat } from "@/lib/play/passKnock";
 import { readColoredPips, saveColoredPips } from "@/lib/play/pipColors";
 import { readTableFelt, saveTableFelt, type TableFelt } from "@/modules/Play/three/felt";
 import { readTileBack, saveTileBack, type TileBack } from "@/modules/Play/three/tileBack";
 import { useTableSound } from "@/modules/Play/three/useTableSound";
-import { woodContainedSx, woodOutlinedSx, woodPaperSx } from "@/modules/Play/woodChrome";
+import { woodBrass, woodContainedSx, woodMute, woodOutlinedSx, woodPaperSx } from "@/modules/Play/woodChrome";
 import PlayTileFlight, {
   type TileFlight,
 } from "@/modules/Play/PlayTileFlight";
@@ -58,7 +60,12 @@ import { useMatchStore } from "@/lib/matchStore";
 import ArrowBack from "@mui/icons-material/ArrowBack";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import AutoModeOutlined from "@mui/icons-material/AutoModeOutlined";
+import BoltOutlined from "@mui/icons-material/BoltOutlined";
+import HourglassBottomOutlined from "@mui/icons-material/HourglassBottomOutlined";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
+import PlayArrowOutlined from "@mui/icons-material/PlayArrowOutlined";
+import RotateRightOutlined from "@mui/icons-material/RotateRightOutlined";
+import ScienceOutlined from "@mui/icons-material/ScienceOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import SortOutlined from "@mui/icons-material/SortOutlined";
 import LogoutOutlined from "@mui/icons-material/LogoutOutlined";
@@ -189,6 +196,22 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
     null
   );
   const [flight, setFlight] = useState<TileFlight | null>(null);
+  const [forceSlam, setForceSlam] = useState(false);
+  const hardThrowRef = useRef(false);
+  const [tileMenu, setTileMenu] = useState<{ tileId: string; x: number; y: number } | null>(null);
+  const [animMenuOpen, setAnimMenuOpen] = useState(false);
+  const [previewTile, setPreviewTile] = useState<PlacedTile | null>(null);
+  const localMode = process.env.NODE_ENV === "development";
+  const [waitSpin, setWaitSpin] = useState<{
+    tileId: string;
+    from: { x: number; y: number };
+  } | null>(null);
+  const [passKnock, setPassKnock] = useState<{
+    token: number;
+    seat: KnockSeat;
+    handRightX: number | null;
+  } | null>(null);
+  const handAnchorRef = useRef<HTMLElement | null>(null);
   const [peekTable, setPeekTable] = useState(false);
   const [passFlash, setPassFlash] = useState<{
     seatIndex: number;
@@ -199,6 +222,8 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   const passFlashTokenRef = useRef(0);
   /** Last pass signal we already surfaced — avoids re-arming on unrelated renders. */
   const passFlashSignalRef = useRef<string | null>(null);
+  /** True while this hand was live, so a closing pass can still knock. */
+  const passWatchLiveRef = useRef(false);
   const matchRef = useRef(match);
   matchRef.current = match;
 
@@ -268,6 +293,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
     setBusy(false);
     setPendingFlight(null);
     setFlight(null);
+    setPassKnock(null);
     dismissPassFlash();
     router.push("/", { transitionTypes: ["nav-back"] });
   }, [dismissPassFlash, router, table]);
@@ -278,14 +304,26 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
       passFlashTokenRef.current = token;
       setPassFlash({ seatIndex, nameKey, token });
       playSound("knock");
+      if (immersive) {
+        const current = matchRef.current?.current;
+        const seat = (current ? seatPositions(current.modeId)[seatIndex] : "bottom") ?? "bottom";
+        const hand = handAnchorRef.current?.getBoundingClientRect();
+        setPassKnock({
+          token,
+          seat,
+          handRightX: seat === "bottom" && hand ? hand.right : null,
+        });
+      }
       clearPassFlashTimer();
       passFlashTimerRef.current = window.setTimeout(() => {
         setPassFlash((cur) => (cur?.token === token ? null : cur));
         passFlashTimerRef.current = null;
       }, 2000);
     },
-    [clearPassFlashTimer, playSound]
+    [clearPassFlashTimer, immersive, playSound]
   );
+
+  const finishPassKnock = useCallback(() => setPassKnock(null), []);
 
   const start = useCallback(() => {
     playSound("deal");
@@ -330,7 +368,10 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   const highlightSide: ChainSide | null =
     selectedMoves.length === 1 ? selectedMoves[0].side : null;
 
-  const slam = immersive && game?.result?.reason === "emptied" && game.seats[0].hand.length === 0;
+  const slam =
+    immersive &&
+    (forceSlam ||
+      (game?.result?.reason === "emptied" && game.seats[0].hand.length === 0));
   // Resizes or a WebGL fallback may restart a flight, but the tile only lands once.
   const landed = useRef<TileFlight | null>(null);
   const onImpact = useCallback(() => {
@@ -343,8 +384,73 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
     onImpact();
     setFlight(null);
     setPendingFlight(null);
+    setForceSlam(false);
+    setPreviewTile(null);
     setBusy(false);
   }, [onImpact]);
+
+  const finishWait = useCallback(() => setWaitSpin(null), []);
+
+  const startWaitSpin = (tileId: string) => {
+    if (!immersive || waitSpin || flight || pendingFlight || !game) return;
+    const tile = game.seats[0]?.hand.find((item) => item.id === tileId);
+    if (!tile) return;
+    const fromEl = document.querySelector(`[data-hand-tile="${tileId}"]`) as HTMLElement | null;
+    const rect = fromEl?.getBoundingClientRect();
+    setTileMenu(null);
+    setWaitSpin({
+      tileId,
+      from: rect
+        ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+        : { x: window.innerWidth / 2, y: window.innerHeight * 0.86 },
+    });
+  };
+
+  const animPreviewBusy = !!waitSpin || !!flight || !!pendingFlight || !!passKnock;
+
+  const previewPass = (seatIndex: number) => {
+    const seat = game?.seats[seatIndex];
+    if (!seat) return;
+    setAnimMenuOpen(false);
+    showPassFlash(seatIndex, seat.name);
+  };
+
+  const previewWait = () => {
+    const tile = game?.seats[0]?.hand[0];
+    if (!tile) return;
+    setAnimMenuOpen(false);
+    startWaitSpin(tile.id);
+  };
+
+  const previewFlight = (hard: boolean) => {
+    if (!immersive || animPreviewBusy || !game) return;
+    const handTile = game.seats[0]?.hand[0];
+    if (!handTile) return;
+    const fromEl = document.querySelector(
+      `[data-hand-tile="${handTile.id}"]`
+    ) as HTMLElement | null;
+    const fromRect = fromEl?.getBoundingClientRect();
+    const from = fromRect
+      ? { x: fromRect.left + fromRect.width / 2, y: fromRect.top + fromRect.height / 2 }
+      : { x: window.innerWidth / 2, y: window.innerHeight * 0.86 };
+    const target = game.chain[game.chain.length - 1];
+    setAnimMenuOpen(false);
+    setForceSlam(hard);
+    if (target) {
+      setPendingFlight({ tileId: target.id, a: target.a, b: target.b, from });
+      return;
+    }
+    const preview: PlacedTile = {
+      id: "anim-preview",
+      a: handTile.a,
+      b: handTile.b,
+      left: handTile.a,
+      right: handTile.b,
+      playedBy: 0,
+    };
+    setPreviewTile(preview);
+    setPendingFlight({ tileId: preview.id, a: preview.a, b: preview.b, from });
+  };
 
   // Resolve board destination after the played tile is laid (hidden).
   useLayoutEffect(() => {
@@ -393,7 +499,18 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   // Pass callout: one live notice. Replace on each new pass, clear on play /
   // hand end / game end, otherwise auto-dismiss after 2s.
   useEffect(() => {
-    if (!match || !game || game.phase !== "playing" || match.gameOver) {
+    if (!match || !game) {
+      passWatchLiveRef.current = false;
+      dismissPassFlash();
+      return;
+    }
+
+    const live = game.phase === "playing" && !match.gameOver;
+    // A blocking pass finishes the hand in the same update, so still knock.
+    const closedByPass = !live && passWatchLiveRef.current && game.lastPasserIndex != null;
+    passWatchLiveRef.current = live;
+
+    if (!live && !closedByPass) {
       dismissPassFlash();
       return;
     }
@@ -494,7 +611,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   }, [match, game, botDelayMs, pendingFlight, flight]);
 
   const commitMove = useCallback(
-    (side: ChainSide, tileId: string) => {
+    (side: ChainSide, tileId: string, hard = false) => {
       if (!match?.current || !humanTurn) return;
       const g = match.current;
       const moves = legalMovesForSeat(g, g.turn);
@@ -516,6 +633,9 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
           };
 
       setSelectedId(null);
+      setTileMenu(null);
+      setForceSlam(hard);
+      hardThrowRef.current = false;
       setBusy(true);
       setMatch(withGame(match, playMove(g, g.turn, move)));
       if (tile) {
@@ -540,8 +660,8 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
     if (moves.length === 1) commitMove(side, tileId);
   };
 
-  /** One tap rotates the bone. A second tap plays it when the side is clear. */
-  const DOUBLE_TAP_MS = 180;
+  /** One tap rotates the bone. A second tap plays it, and asks which end only when both ends are different legal plays. */
+  const DOUBLE_TAP_MS = 200;
   const lastSelectRef = useRef<{ id: string; at: number } | null>(null);
   const flipTimerRef = useRef<{ id: string; timer: number } | null>(null);
   const handleSelectTile = (tileId: string) => {
@@ -576,10 +696,49 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
       handleFlipHandTile(tileId);
       return;
     }
-    const ends = openEnds(game.chain);
-    const side = autoPlaySide(moves, ends);
-    if (side) commitMove(side, tileId);
-    else handleFlipHandTile(tileId);
+    const side = autoPlaySide(moves, openEnds(game.chain));
+    if (side) {
+      commitMove(side, tileId);
+      return;
+    }
+    hardThrowRef.current = false;
+    setSelectedId(tileId);
+    sidePromptRef.current = tileId;
+    setSidePromptId(tileId);
+  };
+
+  useEffect(() => {
+    if (!tileMenu) return;
+    const close = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("[role='menu']")) return;
+      setTileMenu(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setTileMenu(null);
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [tileMenu]);
+
+  const playTileChoice = (tileId: string, hard: boolean) => {
+    if (!humanTurn || !game) return;
+    const moves = legal.filter((move) => move.tileId === tileId);
+    if (moves.length === 0) return;
+    const side = autoPlaySide(moves, openEnds(game.chain));
+    setTileMenu(null);
+    if (side) {
+      commitMove(side, tileId, hard);
+      return;
+    }
+    hardThrowRef.current = hard;
+    setSelectedId(tileId);
+    sidePromptRef.current = tileId;
+    setSidePromptId(tileId);
   };
 
   /** Hold-drag arm: select only — drop / L·R chooses the side. */
@@ -802,7 +961,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
       if (!legalSide) return;
       sidePromptRef.current = null;
       setSidePromptId(null);
-      commitMove(side, tileId);
+      commitMove(side, tileId, hardThrowRef.current);
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1046,8 +1205,16 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   const resultMute = immersive ? "#efe1bf" : "text.secondary";
   const resultTitle = immersive ? "#fff6dc" : "primary.dark";
   const resultPoints = immersive ? "#f6d18b" : "secondary.main";
-  const resultOutlined = immersive ? { ...pressableSx, ...woodOutlinedSx } : pressableSx;
-  const resultContained = immersive ? { ...pressableSx, ...woodContainedSx } : pressableSx;
+  const resultOutlined = {
+    ...pressableSx,
+    ...(immersive ? woodOutlinedSx : null),
+    minHeight: 44,
+  };
+  const resultContained = {
+    ...pressableSx,
+    ...(immersive ? woodContainedSx : null),
+    minHeight: 44,
+  };
 
   const seatChip = (
     pos: SeatPos,
@@ -1116,7 +1283,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
           }}
         >
           {!useChips && (
-            <Box sx={{ display: "flex", justifyContent: "center", flexShrink: 0 }}>
+            <Box sx={{ display: "flex", justifyContent: "center", flexShrink: 0, transform: "translateY(5px)" }}>
               {seatByPosition.top && (
                 <PlaySeat
                   seat={seatByPosition.top}
@@ -1125,6 +1292,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   }
                   passed={passFlash?.seatIndex === seatByPosition.top.index}
                   position="top"
+                  handSlots={setConfig(game.setId).tilesPerHand}
                   anchorRef={(el) => setSeatAnchor("top", el)}
                 />
               )}
@@ -1149,6 +1317,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   flexShrink: 0,
                   alignSelf: "center",
                   maxHeight: "100%",
+                  transform: "translateX(5px)",
                 }}
               >
                 <PlaySeat
@@ -1158,6 +1327,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   }
                   passed={passFlash?.seatIndex === seatByPosition.left.index}
                   position="left"
+                  handSlots={setConfig(game.setId).tilesPerHand}
                   anchorRef={(el) => setSeatAnchor("left", el)}
                 />
               </Box>
@@ -1223,10 +1393,13 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                           top: seatByPosition.top?.hand.length ?? 0,
                           left: seatByPosition.left?.hand.length ?? 0,
                           right: seatByPosition.right?.hand.length ?? 0,
+                          slots: setConfig(game.setId).tilesPerHand,
                         },
                         flight, slam, onImpact, durationMs: animMs, onComplete: finishFlight,
+                        waitSpin, onWaitComplete: finishWait,
+                        passKnock, onKnockComplete: finishPassKnock,
                       } : undefined}
-                      chain={game.chain}
+                      chain={previewTile ? [...game.chain, previewTile] : game.chain}
                       openingTileId={game.openingTileId}
                       highlightSide={highlightSide}
                       dropEnabled={humanTurn}
@@ -1361,7 +1534,8 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                               ? woodPaperSx
                               : { backgroundColor: alpha("#FDF8EE", 0.97) }),
                             textAlign: "center",
-                            maxWidth: 320,
+                            width: "min(444px, calc(100% - 24px))",
+                            maxWidth: 444,
                             mx: 1.5,
                             boxShadow: `0 10px 28px ${alpha("#000", 0.28)}`,
                             border: immersive
@@ -1418,7 +1592,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                               >
                                 <Button
                                   variant="outlined"
-                                  size="small"
                                   onPointerDown={tapFeedback}
                                   onClick={() => setNotesOpen(true)}
                                   sx={resultOutlined}
@@ -1427,7 +1600,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                                 </Button>
                                 <Button
                                   variant="contained"
-                                  size="small"
                                   onPointerDown={tapFeedback}
                                   onClick={continueAfterGame}
                                   sx={resultContained}
@@ -1522,7 +1694,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                               >
                                 <Button
                                   variant="outlined"
-                                  size="small"
                                   startIcon={
                                     <MenuBookOutlined sx={{ fontSize: 18 }} />
                                   }
@@ -1534,7 +1705,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                                 </Button>
                                 <Button
                                   variant="contained"
-                                  size="small"
                                   startIcon={
                                     <ArrowForward sx={{ fontSize: 18 }} />
                                   }
@@ -1547,7 +1717,6 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                               </Stack>
                               <Button
                                 variant="outlined"
-                                size="small"
                                 fullWidth
                                 startIcon={
                                   <VisibilityOutlined sx={{ fontSize: 18 }} />
@@ -1749,8 +1918,9 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                         color: "#1A120C",
                         backgroundColor: "#FBF5E9",
                         boxShadow: "none",
-                        "&:hover": {
-                          backgroundColor: "#FFFBF3",
+                        "&&:hover": {
+                          color: "#1A120C",
+                          backgroundColor: "#EFE5D3",
                           boxShadow: "none",
                         },
                         "&.Mui-disabled": {
@@ -1763,6 +1933,120 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                         ? t("playDraw")
                         : t("playPass")}
                     </Button>
+                    {localMode && immersive && (
+                      <Box sx={{ position: "relative" }}>
+                        <Tooltip title={t("playAnimTest")}>
+                          <span style={{ display: "inline-flex" }}>
+                          <IconButton
+                            size="small"
+                            aria-label={t("playAnimTest")}
+                            aria-expanded={animMenuOpen}
+                            disabled={animPreviewBusy}
+                            onPointerDown={tapFeedback}
+                            onClick={() => setAnimMenuOpen((open) => !open)}
+                            sx={{
+                              ...pressableSx,
+                              ...actionIconSx,
+                              color: alpha("#FBF5E9", 0.92),
+                              backgroundColor: alpha("#FBF5E9", 0.14),
+                              border: `1px solid ${alpha("#FBF5E9", 0.42)}`,
+                              "&:hover": {
+                                backgroundColor: alpha("#FBF5E9", 0.22),
+                              },
+                              "&.Mui-disabled": {
+                                color: alpha("#FBF5E9", 0.35),
+                                backgroundColor: alpha("#FBF5E9", 0.08),
+                                borderColor: alpha("#FBF5E9", 0.2),
+                              },
+                            }}
+                          >
+                            <ScienceOutlined sx={{ fontSize: actionIconSize }} />
+                          </IconButton>
+                          </span>
+                        </Tooltip>
+                        {animMenuOpen && (
+                          <Box
+                            role="menu"
+                            aria-label={t("playAnimTest")}
+                            sx={{
+                              position: "absolute",
+                              left: "50%",
+                              bottom: "calc(100% + 8px)",
+                              transform: "translateX(-50%)",
+                              zIndex: 20,
+                              minWidth: 168,
+                              py: 0.75,
+                              borderRadius: 1,
+                              color: "#fff6dc",
+                              backgroundColor: "#241611",
+                              border: "1px solid #b89251",
+                              boxShadow: "0 10px 24px rgba(20, 12, 8, 0.35)",
+                            }}
+                          >
+                            {game.seats.map((seat) => (
+                              <Box
+                                key={`pass-${seat.index}`}
+                                component="button"
+                                type="button"
+                                role="menuitem"
+                                onClick={() => previewPass(seat.index)}
+                                sx={{
+                                  ...pressableSx,
+                                  display: "block",
+                                  width: "100%",
+                                  px: 1.5,
+                                  py: 0.7,
+                                  border: 0,
+                                  textAlign: "left",
+                                  font: "inherit",
+                                  fontSize: 13,
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                  color: "inherit",
+                                  background: "transparent",
+                                  "&:hover": { backgroundColor: "#ffffff14" },
+                                }}
+                              >
+                                {t("playAnimTestPass")} · {t(seat.name)}
+                              </Box>
+                            ))}
+                            {(
+                              [
+                                { id: "wait", label: t("playTileMenuWait"), run: previewWait },
+                                { id: "place", label: t("playAnimTestPlace"), run: () => previewFlight(false) },
+                                { id: "hard", label: t("playTileMenuHardThrow"), run: () => previewFlight(true) },
+                              ] as const
+                            ).map((item) => (
+                              <Box
+                                key={item.id}
+                                component="button"
+                                type="button"
+                                role="menuitem"
+                                onClick={item.run}
+                                sx={{
+                                  ...pressableSx,
+                                  display: "block",
+                                  width: "100%",
+                                  px: 1.5,
+                                  py: 0.7,
+                                  border: 0,
+                                  textAlign: "left",
+                                  font: "inherit",
+                                  fontSize: 13,
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                  color: "inherit",
+                                  background: "transparent",
+                                  "&:hover": { backgroundColor: "#ffffff14" },
+                                }}
+                              >
+                                {item.label}
+                              </Box>
+                            ))}
+                          </Box>
+                        )}
+                      </Box>
+                    )}
                   </Stack>
 
                   {/* Right: Notebook — Settings — Leave */}
@@ -1858,6 +2142,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   flexShrink: 0,
                   alignSelf: "center",
                   maxHeight: "100%",
+                  transform: "translateX(-5px)",
                 }}
               >
                 <PlaySeat
@@ -1867,6 +2152,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   }
                   passed={passFlash?.seatIndex === seatByPosition.right.index}
                   position="right"
+                  handSlots={setConfig(game.setId).tilesPerHand}
                   anchorRef={(el) => setSeatAnchor("right", el)}
                 />
               </Box>
@@ -1883,6 +2169,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                 justifyContent: "center",
                 position: "relative",
                 zIndex: selectedId || handFocusId || sidePromptId ? 25 : 2,
+                transform: "translateY(-5px)",
               }}
             >
               {sidePromptId && (
@@ -1913,7 +2200,9 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   <Typography sx={{ fontSize: compact ? 11 : 13, fontWeight: 700, pr: 0.5 }}>
                     {t("playKeyboardEndPrompt")}
                   </Typography>
-                  {(["left", "right"] as const).map((side) => (
+                  {(["left", "right"] as const)
+                    .filter((side) => legal.some((move) => move.tileId === sidePromptId && move.side === side))
+                    .map((side) => (
                     <Button
                       key={side}
                       size="small"
@@ -1924,7 +2213,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                         }
                         sidePromptRef.current = null;
                         setSidePromptId(null);
-                        commitMove(side, sidePromptId);
+                        commitMove(side, sidePromptId, hardThrowRef.current);
                       }}
                       sx={{
                         ...pressableSx,
@@ -1944,11 +2233,15 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
               )}
               <PlayHand
                 immersive={immersive}
+                anchorRef={(el) => {
+                  handAnchorRef.current = el;
+                }}
                 hand={game.seats[0].hand}
                 legal={legal}
                 selectedId={selectedId}
                 focusedId={handFocusId}
-                disabled={!humanTurn}
+                disabled={!humanTurn || !!waitSpin}
+                awayId={waitSpin?.tileId ?? null}
                 onSelect={handleSelectTile}
                 onFocusTile={(tileId) => {
                   handFocusRef.current = tileId;
@@ -1959,8 +2252,155 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                 compact={compact}
                 coloredPips={immersive && coloredPips}
                 onReorder={handleReorderHand}
+                onTileMenu={(tileId, x, y) => setTileMenu({ tileId, x, y })}
                 handSlots={setConfig(game.setId).tilesPerHand}
               />
+              {tileMenu && (
+                <Box
+                  role="menu"
+                  aria-label={t("playTileMenu")}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  sx={{
+                    position: "fixed",
+                    left: Math.max(8, Math.min(tileMenu.x, window.innerWidth - 208)),
+                    top: Math.max(8, Math.min(tileMenu.y, window.innerHeight - 236)),
+                    zIndex: 1500,
+                    minWidth: 196,
+                    py: 0.75,
+                    borderRadius: 1,
+                    color: immersive ? "#fff6dc" : "#1A120C",
+                    backgroundColor: immersive ? "#241611" : "#FBF5E9",
+                    border: `1px solid ${immersive ? "#b89251" : "#C4B49A"}`,
+                    boxShadow: "0 10px 24px rgba(20, 12, 8, 0.35)",
+                  }}
+                >
+                  {(
+                    [
+                      {
+                        id: "actions",
+                        label: t("playTileMenuActions"),
+                        items: [
+                          {
+                            action: "play" as const,
+                            label: t("playTileMenuPlay"),
+                            disabled: !humanTurn || !legal.some((move) => move.tileId === tileMenu.tileId),
+                            Icon: PlayArrowOutlined,
+                          },
+                          {
+                            action: "rotate" as const,
+                            label: t("playTileMenuRotate"),
+                            disabled: false,
+                            Icon: RotateRightOutlined,
+                          },
+                        ],
+                      },
+                      {
+                        id: "animations",
+                        label: t("playTileMenuAnimations"),
+                        items: [
+                          {
+                            action: "hard" as const,
+                            label: t("playTileMenuHardThrow"),
+                            disabled: !humanTurn || !legal.some((move) => move.tileId === tileMenu.tileId),
+                            Icon: BoltOutlined,
+                          },
+                          {
+                            action: "wait" as const,
+                            label: t("playTileMenuWait"),
+                            disabled: !immersive || !!waitSpin || !!flight || !!pendingFlight,
+                            Icon: HourglassBottomOutlined,
+                          },
+                        ],
+                      },
+                    ] as const
+                  ).map((group, groupIndex) => (
+                    <Box key={group.id} role="group" aria-label={group.label}>
+                      {groupIndex > 0 && (
+                        <Box
+                          sx={{
+                            mx: 1.25,
+                            my: 0.5,
+                            borderTop: `1px solid ${immersive ? "#b8925166" : "#C4B49A"}`,
+                          }}
+                        />
+                      )}
+                      <Typography
+                        sx={{
+                          px: 1.5,
+                          pt: groupIndex === 0 ? 0.15 : 0.35,
+                          pb: 0.35,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          letterSpacing: "0.12em",
+                          textTransform: "uppercase",
+                          color: immersive ? woodBrass : "#8A6A3E",
+                        }}
+                      >
+                        {group.label}
+                      </Typography>
+                      {group.items.map(({ action, label, disabled, Icon }) => (
+                        <Box
+                          key={action}
+                          component="button"
+                          type="button"
+                          role="menuitem"
+                          disabled={disabled}
+                          onClick={() => {
+                            switch (action) {
+                              case "rotate":
+                                handleFlipHandTile(tileMenu.tileId);
+                                setTileMenu(null);
+                                return;
+                              case "play":
+                                playTileChoice(tileMenu.tileId, false);
+                                return;
+                              case "hard":
+                                playTileChoice(tileMenu.tileId, true);
+                                return;
+                              case "wait":
+                                startWaitSpin(tileMenu.tileId);
+                                return;
+                              default: {
+                                const exhaustive: never = action;
+                                return exhaustive;
+                              }
+                            }
+                          }}
+                          sx={{
+                            ...pressableSx,
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1,
+                            width: "100%",
+                            px: 1.5,
+                            py: 0.8,
+                            border: 0,
+                            textAlign: "left",
+                            font: "inherit",
+                            fontSize: 14,
+                            fontWeight: 700,
+                            cursor: disabled ? "default" : "pointer",
+                            color: "inherit",
+                            background: "transparent",
+                            opacity: disabled ? 0.4 : 1,
+                            "&:hover": disabled
+                              ? undefined
+                              : { backgroundColor: immersive ? "#ffffff14" : "#0000000d" },
+                          }}
+                        >
+                          <Icon
+                            sx={{
+                              fontSize: 18,
+                              color: immersive ? woodMute : "#6B4E2A",
+                            }}
+                          />
+                          {label}
+                        </Box>
+                      ))}
+                    </Box>
+                  ))}
+                </Box>
+              )}
             </Box>
           )}
 
@@ -1972,6 +2412,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   display: "flex",
                   justifyContent: "center",
                   flexShrink: 0,
+                  transform: "translateY(-5px)",
                 }}
               >
                 <PlaySeat
@@ -1981,6 +2422,7 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                   }
                   passed={passFlash?.seatIndex === seatByPosition.bottom.index}
                   position="bottom"
+                  handSlots={setConfig(game.setId).tilesPerHand}
                   anchorRef={(el) => setSeatAnchor("bottom", el)}
                 />
               </Box>

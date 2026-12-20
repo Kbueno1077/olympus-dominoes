@@ -306,17 +306,12 @@ export default function PlayConfigDrawer({
     language: string;
     setLanguage: (code: string) => void;
   };
-  const defaultSection: ConfigSection = pace
-    ? "pace"
-    : botBrain
-      ? "difficulty"
-      : "language";
-  const [expanded, setExpanded] = useState<ConfigSection | false>(defaultSection);
+  const [expanded, setExpanded] = useState<ConfigSection | false>(false);
 
   useEffect(() => {
     if (!open) return;
-    setExpanded(defaultSection);
-  }, [open, defaultSection]);
+    setExpanded(false);
+  }, [open]);
 
   const difficultyOptions = useMemo(
     () =>

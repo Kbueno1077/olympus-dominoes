@@ -19,6 +19,8 @@ type Props = {
   compact?: boolean;
   /** Phone: corner pill instead of wooden stand. */
   variant?: "stand" | "chip";
+  /** Dealt hand size. The stand stays this wide as tiles are played. */
+  handSlots?: number;
   /** Anchor for bot tile fly-in (seat → board). */
   anchorRef?: (el: HTMLElement | null) => void;
 };
@@ -172,11 +174,13 @@ export default function PlaySeat({
   position,
   compact = false,
   variant = "stand",
+  handSlots,
   anchorRef,
 }: Props) {
   const { t } = useTranslation();
   const tint = TEAM_TINT[seat.team] ?? TEAM_TINT[1];
   const tiles = seat.hand.length;
+  const slots = Math.max(handSlots ?? tiles, tiles, 1);
   const displayName = t(seat.name);
   const emphasized = isTurn || passed;
   const chipLabel = emphasized ? displayName : chipInitials(displayName);
@@ -279,17 +283,17 @@ export default function PlaySeat({
   // Partner/top & bottom: upright bones, height-matched to that edge-on band
   // so the stand keeps the same outer dimensions.
   const edgeW = compact
-    ? tiles > 8
+    ? slots > 8
       ? 18
       : 20
-    : tiles > 8
+    : slots > 8
       ? 27
       : 30;
   const edgeH = compact
-    ? tiles > 8
+    ? slots > 8
       ? 9
       : 10
-    : tiles > 8
+    : slots > 8
       ? 14
       : 15;
   const backW = side ? edgeW : Math.max(6, Math.round(edgeH / 2));
@@ -423,9 +427,11 @@ export default function PlaySeat({
             aria-label={t("playTilesRemaining", { n: tiles })}
             sx={{
               py: 0.1,
+              minHeight: slots * backH + Math.max(0, slots - 1) * (overlap < 0 ? overlap : gap),
               maxHeight: compact ? 92 : { xs: 168, sm: 220 },
-              overflowY: tiles > (compact ? 10 : 8) ? "auto" : "visible",
+              overflowY: slots > (compact ? 10 : 8) ? "auto" : "visible",
               overscrollBehavior: "contain",
+              justifyContent: "center",
             }}
           >
             {tileList}
@@ -496,9 +502,11 @@ export default function PlaySeat({
           aria-label={t("playTilesRemaining", { n: tiles })}
           sx={{
             minHeight: backH,
+            minWidth: slots * backW + Math.max(0, slots - 1) * (overlap < 0 ? overlap : gap),
             maxWidth: compact ? 168 : 220,
-            overflowX: tiles > (compact ? 10 : 8) ? "auto" : "visible",
+            overflowX: slots > (compact ? 10 : 8) ? "auto" : "visible",
             overscrollBehavior: "contain",
+            justifyContent: "center",
           }}
         >
           {tileList}

@@ -19,7 +19,6 @@ import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
 import PhoneIphoneOutlined from "@mui/icons-material/PhoneIphoneOutlined";
 import QrCode2Outlined from "@mui/icons-material/QrCode2Outlined";
-import SmartToyOutlined from "@mui/icons-material/SmartToyOutlined";
 import ViewInArOutlined from "@mui/icons-material/ViewInArOutlined";
 import {
   Box,
@@ -693,7 +692,6 @@ function TableBanner({ icon, title, active, activeLabel, onClick, tone = "felt",
 }
 
 export default function Dashboard({
-  onPlayWithBots,
   onPlayWithBots3D,
   onStartScorepad,
 }) {
@@ -702,7 +700,6 @@ export default function Dashboard({
   const isGameStarted = useMatchStore((s) => s.isGameStarted);
   // Persist only after mount so SSR HTML matches the first client paint.
   const matchInProgress = hasMounted && isGameStarted;
-  const playInProgress = hasMounted && readPlaySession() != null;
   const play3DInProgress = hasMounted && readPlaySession("3d") != null;
 
   return (
@@ -791,17 +788,8 @@ export default function Dashboard({
 
                 <Stack spacing={1.5}>
                   <TableBanner
-                    icon={<SmartToyOutlined />}
-                    title={t(playInProgress ? "playWithBotsContinueCta" : "playWithBots")}
-                    active={playInProgress}
-                    activeLabel={t("playNowPlaying")}
-                    onClick={onPlayWithBots}
-                    tone="felt"
-                    image="/play-bots.webp"
-                  />
-                  <TableBanner
                     icon={<ViewInArOutlined />}
-                    title={t(play3DInProgress ? "playWithBots3DContinue" : "playWithBots3D")}
+                    title={t(play3DInProgress ? "playWithBotsContinueCta" : "playWithBots")}
                     active={play3DInProgress}
                     activeLabel={t("playNowPlaying")}
                     onClick={onPlayWithBots3D}

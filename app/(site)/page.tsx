@@ -8,9 +8,6 @@ export default function HomePage() {
 
   return (
     <Dashboard
-      onPlayWithBots={() =>
-        router.push("/play", { transitionTypes: ["nav-forward"] })
-      }
       onPlayWithBots3D={() =>
         router.push("/play/3d", { transitionTypes: ["nav-forward"] })
       }
