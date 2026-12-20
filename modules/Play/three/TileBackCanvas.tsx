@@ -17,7 +17,13 @@ export default function TileBackCanvas({ back }: { back: TileBack }) {
       aria-hidden
       width={128}
       height={256}
-      style={{ display: "block", width: "100%", height: "100%", pointerEvents: "none" }}
+      style={{
+        display: "block",
+        width: "100%",
+        height: "100%",
+        pointerEvents: "none",
+        imageRendering: back === "red" ? "pixelated" : "auto",
+      }}
     />
   );
 }

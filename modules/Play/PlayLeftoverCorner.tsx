@@ -18,7 +18,7 @@ type Props = {
 };
 
 function cornerSx(position: SeatPos, compact: boolean) {
-  const inset = compact ? 4 : 8;
+  const inset = (compact ? 4 : 8) + 5;
   switch (position) {
     case "top":
       return {

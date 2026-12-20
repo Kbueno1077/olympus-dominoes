@@ -1,5 +1,6 @@
 "use client";
 
+import { PASS_KNOCK_GAP_S } from "@/lib/play/passKnock";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const SOUND_KEY = "olympus-play-3d-sound";
@@ -72,7 +73,7 @@ function createSounds() {
           break;
         case "knock":
           hit(knock, 0.72, 0.94);
-          hit(knock, 0.58, 1.06, 0.2);
+          hit(knock, 0.58, 1.06, PASS_KNOCK_GAP_S);
           break;
         default: {
           const exhaustive: never = sound;

@@ -1,6 +1,6 @@
 import { PIP_LAYOUTS } from "@/components/DominoTile";
 import { PIP_COLORS } from "@/lib/play/pipColors";
-import { CanvasTexture, SRGBColorSpace } from "three";
+import { CanvasTexture, NearestFilter, SRGBColorSpace } from "three";
 import { paintFelt, type TableFelt } from "./felt";
 import { paintTileBack, type TileBack } from "./tileBack";
 
@@ -54,7 +54,13 @@ export function dominoFace(a: number, b: number, colored = false) {
 }
 
 export function dominoBack(back: TileBack) {
-  return texture(128, 256, (ctx) => paintTileBack(ctx, back));
+  const map = texture(128, 256, (ctx) => paintTileBack(ctx, back));
+  if (back === "red") {
+    map.magFilter = NearestFilter;
+    map.minFilter = NearestFilter;
+    map.generateMipmaps = false;
+  }
+  return map;
 }
 
 export function walnut() {

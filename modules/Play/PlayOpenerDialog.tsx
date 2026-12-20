@@ -8,6 +8,8 @@ import {
   woodPaperSx,
 } from "@/modules/Play/woodChrome";
 import { useTranslation } from "@/i18n/useTranslation";
+import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
+import PersonOutlined from "@mui/icons-material/PersonOutlined";
 import SortOutlined from "@mui/icons-material/SortOutlined";
 import {
   Button,
@@ -91,6 +93,7 @@ export default function PlayOpenerDialog({
               color="primary"
               onPointerDown={tapFeedback}
               onClick={onChooseYou}
+              startIcon={<PersonOutlined sx={{ fontSize: 18 }} />}
               sx={{ ...pressableSx, ...(wood && woodContainedSx) }}
             >
               {t("playChooseOpenerYou")}
@@ -99,6 +102,7 @@ export default function PlayOpenerDialog({
               fullWidth
               variant="outlined"
               color="primary"
+              startIcon={<GroupsOutlined sx={{ fontSize: 18 }} />}
               onPointerDown={tapFeedback}
               onClick={onChoosePartner}
               sx={{ ...pressableSx, ...(wood && woodOutlinedSx) }}

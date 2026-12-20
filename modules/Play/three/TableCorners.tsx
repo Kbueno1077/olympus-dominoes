@@ -15,7 +15,13 @@ const limit = (value: number) => Math.max(-1, Math.min(1, value));
 
 export default function TableCorners({ pose, tilt, onTilt }: Props) {
   const { t } = useTranslation();
-  const drag = useRef<{ x: number; y: number; start: TableTilt } | null>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    start: TableTilt;
+    sx: number;
+    sy: number;
+  } | null>(null);
   const hint = t("playTiltTable");
 
   return pose.corners.map(({ x, y }, index) => (
@@ -29,14 +35,20 @@ export default function TableCorners({ pose, tilt, onTilt }: Props) {
       onPointerDown={(event) => {
         if (!event.isPrimary || event.button !== 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { x: event.clientX, y: event.clientY, start: tilt };
+        drag.current = {
+          x: event.clientX,
+          y: event.clientY,
+          start: tilt,
+          sx: index < 2 ? -1 : 1,
+          sy: index % 2 === 0 ? -1 : 1,
+        };
       }}
       onPointerMove={(event) => {
         const origin = drag.current;
         if (!origin || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
         onTilt({
-          x: limit(origin.start.x + (event.clientX - origin.x) / 120),
-          y: limit(origin.start.y + (event.clientY - origin.y) / 120),
+          x: limit(origin.start.x + origin.sx * (event.clientX - origin.x) / 120),
+          y: limit(origin.start.y - origin.sy * (event.clientY - origin.y) / 120),
         });
       }}
       onLostPointerCapture={() => { drag.current = null; }}

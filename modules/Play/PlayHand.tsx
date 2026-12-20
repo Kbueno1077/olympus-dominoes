@@ -19,11 +19,15 @@ type Props = {
   selectedId: string | null;
   /** Keyboard cursor. Outlined like a selection, without arming a play. */
   focusedId?: string | null;
+  /** Tile currently out on the table for the waiting spin. */
+  awayId?: string | null;
   disabled: boolean;
   /** Single / double tap. Parent decides select vs play. */
   onSelect: (tileId: string) => void;
   /** Pointer landed on this tile, so arrows continue from it. */
   onFocusTile?: (tileId: string) => void;
+  /** Right-click, or a press that never moves, opens the tile menu. */
+  onTileMenu?: (tileId: string, x: number, y: number) => void;
   /** Drag start — select only; do not auto-play. */
   onArm?: (tileId: string) => void;
   /** Pointer drop onto board L·R / opening zones (`data-drop-side`). */
@@ -39,6 +43,8 @@ type Props = {
    * hugs this many tiles; mobile stays full-bleed.
    */
   handSlots?: number;
+  /** The tile row, used to place a pass knock just to its right. */
+  anchorRef?: (el: HTMLDivElement | null) => void;
 };
 
 /** Rearrange / play: pixels before a press becomes a drag. */
@@ -220,14 +226,17 @@ export default function PlayHand({
   legal,
   selectedId,
   focusedId = null,
+  awayId = null,
   disabled,
   onSelect,
   onFocusTile,
+  onTileMenu,
   onArm,
   onDropSide,
   compact = false,
   onReorder,
   handSlots = 10,
+  anchorRef,
 }: Props) {
   const { t } = useTranslation();
   const shortLandscape = useMediaQuery(
@@ -254,6 +263,7 @@ export default function PlayHand({
   const suppressClickRef = useRef(false);
   const settlingRef = useRef(false);
   const settleTimer = useRef<number | null>(null);
+  const menuTimer = useRef<number | null>(null);
   const handRef = useRef(hand);
   const insertRef = useRef<number | null>(null);
   const onReorderRef = useRef(onReorder);
@@ -276,6 +286,13 @@ export default function PlayHand({
     if (settleTimer.current != null) {
       window.clearTimeout(settleTimer.current);
       settleTimer.current = null;
+    }
+  };
+
+  const clearMenuTimer = () => {
+    if (menuTimer.current != null) {
+      window.clearTimeout(menuTimer.current);
+      menuTimer.current = null;
     }
   };
 
@@ -495,7 +512,9 @@ export default function PlayHand({
 
   return (
     <Box
-      ref={rackRef}
+      ref={(el: HTMLDivElement | null) => {
+        rackRef.current = el;
+      }}
       sx={{
         position: "relative",
         zIndex: selectedId || focusedId || pointerDrag ? 30 : 1,
@@ -550,7 +569,10 @@ export default function PlayHand({
           </Typography>
         ) : (
           <motion.div
-            ref={rowRef}
+            ref={(el: HTMLDivElement | null) => {
+              rowRef.current = el;
+              anchorRef?.(el);
+            }}
             initial={false}
             animate={{ width: rowWidth }}
             transition={shove}
@@ -581,7 +603,7 @@ export default function PlayHand({
               const selected = selectedId === tile.id;
               const focused = focusedId === tile.id;
               const marked = selected || focused;
-              const ghosting = pointerDrag?.tileId === tile.id;
+              const ghosting = pointerDrag?.tileId === tile.id || awayId === tile.id;
               const faces = rackDisplayFaces(tile);
               return (
                 <motion.div
@@ -615,9 +637,24 @@ export default function PlayHand({
                       onFocusTile?.(tile.id);
                       onSelect(tile.id);
                     }}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      clearMenuTimer();
+                      onFocusTile?.(tile.id);
+                      onTileMenu?.(tile.id, event.clientX, event.clientY);
+                    }}
                     onPointerDown={(event) => {
-                      if (settlingRef.current) return;
+                      if (settlingRef.current || event.button !== 0) return;
                       suppressClickRef.current = false;
+                      clearMenuTimer();
+                      menuTimer.current = window.setTimeout(() => {
+                        menuTimer.current = null;
+                        const press = pressRef.current;
+                        if (!press || press.tileId !== tile.id || press.dragging) return;
+                        suppressClickRef.current = true;
+                        onFocusTile?.(tile.id);
+                        onTileMenu?.(tile.id, press.startX, press.startY);
+                      }, 480);
                       try {
                         event.currentTarget.setPointerCapture(event.pointerId);
                       } catch {
@@ -639,6 +676,7 @@ export default function PlayHand({
                         event.clientY - press.startY
                       );
                       if (!press.dragging && dist < DRAG_THRESHOLD_PX) return;
+                      clearMenuTimer();
                       if (!press.dragging) {
                         press.dragging = true;
                         suppressClickRef.current = true;
@@ -666,6 +704,7 @@ export default function PlayHand({
                     onPointerUp={(event) => {
                       const press = pressRef.current;
                       if (!press || press.tileId !== tile.id) return;
+                      clearMenuTimer();
                       finishDrag(
                         event.clientX,
                         event.clientY,
@@ -681,6 +720,7 @@ export default function PlayHand({
                       }
                     }}
                     onPointerCancel={() => {
+                      clearMenuTimer();
                       const press = pressRef.current;
                       if (!press || press.tileId !== tile.id || settlingRef.current) return;
                       if (!press.dragging) {
