@@ -90,6 +90,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 type SeatPos = "top" | "left" | "right" | "bottom";
 
@@ -108,6 +109,19 @@ function withGame(match: MatchSnapshot, nextGame: GameSnapshot): MatchSnapshot {
   const next = { ...match, current: nextGame };
   if (nextGame.phase === "finished") return accountFinishedHand(next);
   return next;
+}
+
+/** Keep the tile menu on screen. The rack sits at the bottom, so flip above the press when needed. */
+function tileMenuPosition(x: number, y: number) {
+  const width = 208;
+  const height = 236;
+  const left = Math.max(8, Math.min(x, window.innerWidth - width));
+  const below = y + 8;
+  const top =
+    below + height <= window.innerHeight - 8
+      ? below
+      : Math.max(8, y - height - 8);
+  return { left, top };
 }
 
 /**
@@ -199,6 +213,9 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   const [forceSlam, setForceSlam] = useState(false);
   const hardThrowRef = useRef(false);
   const [tileMenu, setTileMenu] = useState<{ tileId: string; x: number; y: number } | null>(null);
+  const tileMenuGuardUntil = useRef(0);
+  const tileMenuAwaitRelease = useRef(false);
+  const tileMenuPointersDown = useRef(0);
   const [animMenuOpen, setAnimMenuOpen] = useState(false);
   const [previewTile, setPreviewTile] = useState<PlacedTile | null>(null);
   const localMode = process.env.NODE_ENV === "development";
@@ -708,8 +725,30 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
   };
 
   useEffect(() => {
+    const onDown = () => {
+      tileMenuPointersDown.current += 1;
+    };
+    const onUp = () => {
+      tileMenuPointersDown.current = Math.max(0, tileMenuPointersDown.current - 1);
+      if (!tileMenuAwaitRelease.current || tileMenuPointersDown.current > 0) return;
+      tileMenuAwaitRelease.current = false;
+      tileMenuGuardUntil.current = performance.now() + 500;
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!tileMenu) return;
     const close = (event: PointerEvent) => {
+      if (tileMenuAwaitRelease.current) return;
+      if (performance.now() < tileMenuGuardUntil.current) return;
       const target = event.target;
       if (target instanceof Element && target.closest("[role='menu']")) return;
       setTileMenu(null);
@@ -2252,18 +2291,25 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                 compact={compact}
                 coloredPips={immersive && coloredPips}
                 onReorder={handleReorderHand}
-                onTileMenu={(tileId, x, y) => setTileMenu({ tileId, x, y })}
+                onTileMenu={(tileId, x, y) => {
+                  if (tileMenuPointersDown.current > 0) {
+                    tileMenuAwaitRelease.current = true;
+                  } else {
+                    tileMenuGuardUntil.current = performance.now() + 500;
+                  }
+                  setTileMenu({ tileId, x, y });
+                }}
                 handSlots={setConfig(game.setId).tilesPerHand}
               />
-              {tileMenu && (
+              {tileMenu && createPortal(
                 <Box
                   role="menu"
                   aria-label={t("playTileMenu")}
                   onPointerDown={(event) => event.stopPropagation()}
                   sx={{
                     position: "fixed",
-                    left: Math.max(8, Math.min(tileMenu.x, window.innerWidth - 208)),
-                    top: Math.max(8, Math.min(tileMenu.y, window.innerHeight - 236)),
+                    left: tileMenuPosition(tileMenu.x, tileMenu.y).left,
+                    top: tileMenuPosition(tileMenu.x, tileMenu.y).top,
                     zIndex: 1500,
                     minWidth: 196,
                     py: 0.75,
@@ -2399,7 +2445,8 @@ export default function PlayGame({ table = "classic" }: { table?: PlayTable }) {
                       ))}
                     </Box>
                   ))}
-                </Box>
+                </Box>,
+                document.body
               )}
             </Box>
           )}

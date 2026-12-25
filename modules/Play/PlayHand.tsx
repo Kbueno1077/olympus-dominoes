@@ -26,7 +26,7 @@ type Props = {
   onSelect: (tileId: string) => void;
   /** Pointer landed on this tile, so arrows continue from it. */
   onFocusTile?: (tileId: string) => void;
-  /** Right-click, or a press that never moves, opens the tile menu. */
+  /** Right-click, or a long press that stays inside the drag slop, opens the tile menu. */
   onTileMenu?: (tileId: string, x: number, y: number) => void;
   /** Drag start — select only; do not auto-play. */
   onArm?: (tileId: string) => void;
@@ -47,8 +47,14 @@ type Props = {
   anchorRef?: (el: HTMLDivElement | null) => void;
 };
 
-/** Rearrange / play: pixels before a press becomes a drag. */
+/** Rearrange / play: pixels before a press becomes a drag. Finger jitter stays inside this. */
 const DRAG_THRESHOLD_PX = 12;
+/** Touch jitter is wider than a mouse, and still counts as a still press. */
+const TOUCH_DRAG_THRESHOLD_PX = 18;
+/** Hold still this long to open the tile menu when there is no right-click. */
+const LONG_PRESS_MS = 480;
+/** iOS fires a follow-up click after a hold; ignore that tap so the menu stays. */
+const MENU_CLICK_GUARD_MS = 500;
 /** Ghost eases into the pocket, then the hand commits. */
 const SETTLE_MS = 210;
 
@@ -259,8 +265,13 @@ export default function PlayHand({
     startY: number;
     dragging: boolean;
     lastX: number;
+    startedAt: number;
+    pointerId: number;
+    pointerType: string;
+    menuOpened: boolean;
   } | null>(null);
   const suppressClickRef = useRef(false);
+  const ignorePressUntil = useRef(0);
   const settlingRef = useRef(false);
   const settleTimer = useRef<number | null>(null);
   const menuTimer = useRef<number | null>(null);
@@ -296,6 +307,25 @@ export default function PlayHand({
     }
   };
 
+  const openTileMenu = (tileId: string, x: number, y: number) => {
+    const press = pressRef.current;
+    if (press && press.tileId === tileId) press.menuOpened = true;
+    suppressClickRef.current = true;
+    onFocusTile?.(tileId);
+    onTileMenu?.(tileId, x, y);
+  };
+
+  const heldLongEnough = (press: { startedAt: number }) =>
+    performance.now() - press.startedAt >= LONG_PRESS_MS;
+
+  const dragSlop = (pointerType: string) =>
+    pointerType === "touch" ? TOUCH_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX;
+
+  const releaseMenuPress = () => {
+    ignorePressUntil.current = performance.now() + MENU_CLICK_GUARD_MS;
+    suppressClickRef.current = true;
+  };
+
   useEffect(() => {
     const el = rackRef.current;
     if (!el) return;
@@ -308,7 +338,10 @@ export default function PlayHand({
   }, []);
 
   useEffect(() => {
-    return () => clearSettle();
+    return () => {
+      clearSettle();
+      clearMenuTimer();
+    };
   }, []);
 
   useEffect(() => {
@@ -640,21 +673,15 @@ export default function PlayHand({
                     onContextMenu={(event) => {
                       event.preventDefault();
                       clearMenuTimer();
-                      onFocusTile?.(tile.id);
-                      onTileMenu?.(tile.id, event.clientX, event.clientY);
+                      const press = pressRef.current;
+                      if (press?.dragging) return;
+                      openTileMenu(tile.id, event.clientX, event.clientY);
                     }}
                     onPointerDown={(event) => {
                       if (settlingRef.current || event.button !== 0) return;
+                      if (performance.now() < ignorePressUntil.current) return;
                       suppressClickRef.current = false;
                       clearMenuTimer();
-                      menuTimer.current = window.setTimeout(() => {
-                        menuTimer.current = null;
-                        const press = pressRef.current;
-                        if (!press || press.tileId !== tile.id || press.dragging) return;
-                        suppressClickRef.current = true;
-                        onFocusTile?.(tile.id);
-                        onTileMenu?.(tile.id, press.startX, press.startY);
-                      }, 480);
                       try {
                         event.currentTarget.setPointerCapture(event.pointerId);
                       } catch {
@@ -666,7 +693,19 @@ export default function PlayHand({
                         startY: event.clientY,
                         lastX: event.clientX,
                         dragging: false,
+                        startedAt: performance.now(),
+                        pointerId: event.pointerId,
+                        pointerType: event.pointerType,
+                        menuOpened: false,
                       };
+                      menuTimer.current = window.setTimeout(() => {
+                        menuTimer.current = null;
+                        const press = pressRef.current;
+                        if (!press || press.tileId !== tile.id || press.dragging || press.menuOpened) {
+                          return;
+                        }
+                        openTileMenu(tile.id, press.startX, press.startY);
+                      }, LONG_PRESS_MS);
                     }}
                     onPointerMove={(event) => {
                       const press = pressRef.current;
@@ -675,7 +714,8 @@ export default function PlayHand({
                         event.clientX - press.startX,
                         event.clientY - press.startY
                       );
-                      if (!press.dragging && dist < DRAG_THRESHOLD_PX) return;
+                      if (!press.dragging && dist < dragSlop(press.pointerType)) return;
+                      if (press.menuOpened) return;
                       clearMenuTimer();
                       if (!press.dragging) {
                         press.dragging = true;
@@ -705,6 +745,10 @@ export default function PlayHand({
                       const press = pressRef.current;
                       if (!press || press.tileId !== tile.id) return;
                       clearMenuTimer();
+                      if (!press.dragging && !press.menuOpened && heldLongEnough(press)) {
+                        openTileMenu(tile.id, press.startX, press.startY);
+                      }
+                      if (press.menuOpened) releaseMenuPress();
                       finishDrag(
                         event.clientX,
                         event.clientY,
@@ -724,6 +768,10 @@ export default function PlayHand({
                       const press = pressRef.current;
                       if (!press || press.tileId !== tile.id || settlingRef.current) return;
                       if (!press.dragging) {
+                        if (!press.menuOpened && heldLongEnough(press)) {
+                          openTileMenu(tile.id, press.startX, press.startY);
+                        }
+                        if (press.menuOpened) releaseMenuPress();
                         clearPress();
                         setPointerDrag(null);
                         rememberGap(null);
@@ -779,6 +827,7 @@ export default function PlayHand({
                       borderRadius: 1,
                       lineHeight: 0,
                       touchAction: "none",
+                      WebkitTouchCallout: "none",
                       WebkitUserSelect: "none",
                       userSelect: "none",
                       "&:active": {
