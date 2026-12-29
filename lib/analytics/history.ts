@@ -60,6 +60,11 @@ export type MatchDetail = {
   games: HistoryGame[];
 };
 
+export type StoredHistoryGame = HistoryGame & { id: number };
+export type StoredMatchDetail = Omit<MatchDetail, "games"> & {
+  games: StoredHistoryGame[];
+};
+
 function asNumber(value: unknown, fallback = 0): number {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value !== "" && !Number.isNaN(Number(value))) {
@@ -265,7 +270,7 @@ export function resolveMatchHeading(
 }
 
 export function listMatches(data: OlympusExportData): MatchListItem[] {
-  const matches = data.tables.matches ?? [];
+  const matches = data.tables.matches ?? data.matches;
   const seats = data.tables.match_players ?? [];
   const games = data.tables.games ?? [];
   const gamePlayers = data.tables.game_players ?? [];
@@ -373,8 +378,8 @@ export function listMatches(data: OlympusExportData): MatchListItem[] {
 export function getMatchDetail(
   data: OlympusExportData,
   matchId: number
-): MatchDetail | null {
-  const matchRow = (data.tables.matches ?? []).find(
+): StoredMatchDetail | null {
+  const matchRow = (data.tables.matches ?? data.matches).find(
     (row) => asNumber(row.id) === matchId
   );
   if (!matchRow) return null;
@@ -421,15 +426,19 @@ export function getMatchDetail(
 
   const isClosed = matchIsClosed(matchRow);
   const games = gameRows.map((row) => {
+    const id = asNumber(row.id);
     const game = gameFromScores(
-      scoresByGame.get(asNumber(row.id)) ?? [],
+      scoresByGame.get(id) ?? [],
       row.winner_team == null ? null : asString(row.winner_team)
     );
-    const perGame = (seatsByGame.get(asNumber(row.id)) ?? [])
+    const perGame = (seatsByGame.get(id) ?? [])
       .slice()
       .sort((a, b) => a.seat - b.seat);
-    game.seats = perGame.length > 0 ? perGame : isClosed ? matchSeats : [];
-    return game;
+    return {
+      ...game,
+      id,
+      seats: perGame.length > 0 ? perGame : isClosed ? matchSeats : [],
+    };
   });
 
   return {

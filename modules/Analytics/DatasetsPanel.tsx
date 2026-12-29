@@ -343,7 +343,7 @@ export default function DatasetsPanel({
                     }}
                   />
                   <DatasetAction
-                    icon="ion:download-outline"
+                    icon="ion:push-outline"
                     label={t("datasetsExport")}
                     disabled={busy}
                     onClick={() => exportDataset(ds.id, ds.displayName)}

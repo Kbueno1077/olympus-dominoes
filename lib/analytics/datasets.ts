@@ -112,11 +112,12 @@ function readJson<T>(key: string): T | null {
 }
 
 function writeJson(key: string, value: unknown) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") return false;
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Quota / private mode.
+    return false;
   }
 }
 
@@ -146,7 +147,7 @@ export function saveDatasetData(id: string, data: OlympusExportData | null) {
     removeKey(dataKeyFor(id));
     return;
   }
-  writeJson(dataKeyFor(id), data);
+  return writeJson(dataKeyFor(id), data);
 }
 
 export function suggestedDatasetNameFromFile(fileName: string): string {
