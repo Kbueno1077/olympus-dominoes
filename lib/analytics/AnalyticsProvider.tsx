@@ -55,6 +55,10 @@ import {
 import { dedupeNights as collapseDuplicateNights } from "./dedupeNights";
 import type { DedupeNightsResult } from "./dedupeNights";
 import {
+  editHistoricalHands,
+  type HistoricalTeamHands,
+} from "./editHistoricalHands";
+import {
   extractDataset,
   type ExtractDatasetOptions,
 } from "./extractDataset";
@@ -106,6 +110,11 @@ type AnalyticsContextValue = {
   dedupeNights: () => DedupeNightsResult;
   /** Recompute ids, seats, schema, and aggregates on the active save. */
   repairActiveSave: () => RepairSaveReport;
+  saveHistoricalHands: (
+    matchId: number,
+    gameId: number,
+    edits: readonly HistoricalTeamHands[]
+  ) => void;
   switchDataset: (id: string) => void;
   renameDataset: (id: string, displayName: string) => void;
   deleteDataset: (id: string) => void;
@@ -499,17 +508,32 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
   );
 
   const persistActiveData = useCallback(
-    (next: OlympusExportData) => {
+    (next: OlympusExportData, expected?: OlympusExportData) => {
       if (!registry.activeDatasetId) throw new Error("no_data");
+      const current = expected ? loadDatasetRegistry() : registry;
+      if (current.activeDatasetId !== registry.activeDatasetId) {
+        throw new Error("history_edit_stale_dataset");
+      }
       const touchedMeta = withTouchedDbMeta(next, {
         label: next.db_meta?.label,
       });
       const touched = touchDatasetInRegistry(
-        registry,
-        registry.activeDatasetId,
+        current,
+        current.activeDatasetId,
         touchedMeta.fileName
       );
-      saveDatasetData(registry.activeDatasetId, touchedMeta);
+      if (expected) {
+        const stored = loadDatasetData(current.activeDatasetId);
+        if (
+          !stored ||
+          stored.db_meta?.db_identifier !== expected.db_meta?.db_identifier ||
+          stored.db_meta?.updated_at !== expected.db_meta?.updated_at
+        ) {
+          throw new Error("history_edit_stale_dataset");
+        }
+      }
+      const saved = saveDatasetData(current.activeDatasetId, touchedMeta);
+      if (expected && !saved) throw new Error("history_edit_save_failed");
       persistRegistry(touched);
       setData(touchedMeta);
       setError(null);
@@ -532,6 +556,15 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     persistActiveData(result.data);
     return result.report;
   }, [data, persistActiveData]);
+
+  const saveHistoricalHands = useCallback(
+    (matchId: number, gameId: number, edits: readonly HistoricalTeamHands[]) => {
+      if (!data) throw new Error("no_data");
+      const next = editHistoricalHands(data, matchId, gameId, edits);
+      if (next !== data) persistActiveData(next, data);
+    },
+    [data, persistActiveData]
+  );
 
   const setMyselfPlayer = useCallback(
     (playerId: number) => {
@@ -619,6 +652,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
       createExtractedDataset,
       dedupeNights,
       repairActiveSave,
+      saveHistoricalHands,
       switchDataset,
       renameDataset,
       deleteDataset,
@@ -647,6 +681,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
       createExtractedDataset,
       dedupeNights,
       repairActiveSave,
+      saveHistoricalHands,
       switchDataset,
       renameDataset,
       deleteDataset,

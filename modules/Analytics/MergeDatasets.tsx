@@ -6,6 +6,7 @@ import ToolsDedupePanel from "@/modules/Analytics/ToolsDedupePanel";
 import ToolsExtractPanel from "@/modules/Analytics/ToolsExtractPanel";
 import ToolsRepairPanel from "@/modules/Analytics/ToolsRepairPanel";
 import ToolsLiveWatchPanel from "@/modules/Analytics/ToolsLiveWatchPanel";
+import ToolsMatchHistoryPanel from "@/modules/Analytics/ToolsMatchHistoryPanel";
 import ToolsNeedData from "@/modules/Analytics/ToolsNeedData";
 import { ToolsPanelHeader, toolsPaperSx } from "@/modules/Analytics/ToolsChrome";
 import DashboardAside from "@/modules/Analytics/DashboardAside";
@@ -56,6 +57,7 @@ import BuildOutlinedIcon from "@mui/icons-material/BuildOutlined";
 import CallMergeOutlinedIcon from "@mui/icons-material/CallMergeOutlined";
 import ContentCutOutlinedIcon from "@mui/icons-material/ContentCutOutlined";
 import DifferenceOutlinedIcon from "@mui/icons-material/DifferenceOutlined";
+import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import LiveTvOutlinedIcon from "@mui/icons-material/LiveTvOutlined";
 import PersonSearchOutlinedIcon from "@mui/icons-material/PersonSearchOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
@@ -89,7 +91,7 @@ const MONO =
   'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 
 type Step = "select" | "review" | "approve";
-type ToolId = "restore" | "merge" | "dedupe" | "extract" | "repair" | "livewatch";
+type ToolId = "restore" | "history" | "merge" | "dedupe" | "extract" | "repair" | "livewatch";
 
 type ConflictSide = {
   key: string;
@@ -375,6 +377,12 @@ export default function MergeDatasets() {
                   t("toolsRestoreSection"),
                   t("toolsRestoreKicker"),
                   PersonSearchOutlinedIcon,
+                ],
+                [
+                  "history",
+                  t("toolsMatchHistorySection"),
+                  t("toolsMatchHistoryKicker"),
+                  HistoryOutlinedIcon,
                 ],
                 [
                   "merge",
@@ -801,6 +809,8 @@ export default function MergeDatasets() {
           switch (tool) {
             case "restore":
               return <RestoreHiddenPlayersPanel />;
+            case "history":
+              return <ToolsMatchHistoryPanel />;
             case "dedupe":
               return <ToolsDedupePanel />;
             case "extract":

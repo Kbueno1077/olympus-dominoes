@@ -10,6 +10,7 @@ import {
 } from "./dateRangeFilter";
 import { getMatchDetail, listMatches } from "./history";
 import { recalculateAllJosesCoefficients } from "./joseCoefficient";
+import type { TileSet } from "./modeFormat";
 import {
   computeHistoryMatchStatsDelta,
   mergeStatsDeltas,
@@ -21,7 +22,7 @@ import type {
   PlayerStatsRow,
 } from "./types";
 
-function deltasToRows(delta: StatsDelta): {
+function deltasToRows(delta: StatsDelta, tileSet: TileSet): {
   player_stats: PlayerStatsRow[];
   player_h2h: PlayerH2HRow[];
 } {
@@ -29,7 +30,7 @@ function deltasToRows(delta: StatsDelta): {
     player_stats: delta.playerStats.map((row) => ({
       player_id: row.playerId,
       mode_label: row.modeLabel,
-      tile_set: "55",
+      tile_set: tileSet,
       games_played: row.gamesPlayed,
       games_won: row.gamesWon,
       games_lost: row.gamesLost,
@@ -50,7 +51,7 @@ function deltasToRows(delta: StatsDelta): {
       player_id: row.playerId,
       opponent_id: row.opponentId,
       mode_label: row.modeLabel,
-      tile_set: "55",
+      tile_set: tileSet,
       wins: row.wins,
       losses: row.losses,
     })),
@@ -75,7 +76,7 @@ export function recomputeAggregatesFromMatches(
   data: OlympusExportData,
   dateRange?: DateRange | null
 ): OlympusExportData {
-  const deltas: StatsDelta[] = [];
+  const deltasByTileSet = new Map<TileSet, StatsDelta[]>();
   for (const item of listMatches(data)) {
     if (
       isDateRangeActive(dateRange) &&
@@ -85,6 +86,7 @@ export function recomputeAggregatesFromMatches(
     }
     const detail = getMatchDetail(data, item.id);
     if (!detail) continue;
+    const deltas = deltasByTileSet.get(detail.tileSet) ?? [];
     deltas.push(
       computeHistoryMatchStatsDelta({
         isClosed: detail.isClosed,
@@ -94,20 +96,26 @@ export function recomputeAggregatesFromMatches(
         games: detail.games.map((game) => ({ game, seats: game.seats })),
       })
     );
+    deltasByTileSet.set(detail.tileSet, deltas);
   }
 
-  const { player_stats, player_h2h } = deltasToRows(mergeStatsDeltas(deltas));
-
-  return recalculateAllJosesCoefficients({
+  const rows = Array.from(deltasByTileSet, ([tileSet, deltas]) =>
+    deltasToRows(mergeStatsDeltas(deltas), tileSet)
+  );
+  const scored = recalculateAllJosesCoefficients({
     ...data,
-    player_stats,
-    player_h2h,
+    player_stats: rows.flatMap((group) => group.player_stats),
+    player_h2h: rows.flatMap((group) => group.player_h2h),
+  });
+
+  return {
+    ...scored,
     tables: {
       ...data.tables,
-      player_stats: player_stats.map((row) => ({ ...row })),
-      player_h2h: player_h2h.map((row) => ({ ...row })),
+      player_stats: scored.player_stats.map((row) => ({ ...row })),
+      player_h2h: scored.player_h2h.map((row) => ({ ...row })),
     },
-  });
+  };
 }
 
 /**
