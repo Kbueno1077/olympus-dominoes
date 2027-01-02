@@ -208,7 +208,7 @@ function SaveDemo() {
           py: 2,
           px: 1.5,
           borderRadius: 1.5,
-          border: "1.5px dashed",
+          border: "1px solid",
           borderColor: (theme) => alpha(theme.palette.primary.main, 0.45),
           bgcolor: (theme) => alpha(theme.palette.primary.main, 0.06),
           textAlign: "center",
@@ -218,7 +218,7 @@ function SaveDemo() {
           {t("howToUseDemoCsvName")}
         </Typography>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          {t("analyticsUploadHint")}
+          {t("datasetsImportNew")}
         </Typography>
       </Box>
     </DemoFrame>

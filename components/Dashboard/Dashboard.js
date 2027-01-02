@@ -3,6 +3,7 @@
 import DominoTile from "@/components/DominoTile";
 import Iconify from "@/components/Iconify";
 import QrCodeDialog from "@/components/QrCodeDialog";
+import DominoLettering from "@/components/react-bits/domino-lettering";
 import {
   ANDROID_APK_FILENAME,
   ANDROID_APK_PATH,
@@ -15,6 +16,7 @@ import { useHasMounted } from "@/hooks/useHasMounted";
 import { useTranslation } from "@/i18n/useTranslation";
 import { useMatchStore } from "@/lib/matchStore";
 import { readPlaySession } from "@/lib/play/playSession";
+import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
 import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
 import PhoneIphoneOutlined from "@mui/icons-material/PhoneIphoneOutlined";
@@ -30,18 +32,9 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import QRCode from "qrcode";
-
-// The opening hand: a spread of tiles that doubles as the hero art.
-const HERO_TILES = [
-  { top: 9, bottom: 9, rotate: -9 },
-  { top: 6, bottom: 3, rotate: -3 },
-  { top: 5, bottom: 5, rotate: 3 },
-  { top: 2, bottom: 7, rotate: 9 },
-];
 
 const FEATURES = [
   { kicker: "featurePlayersKicker", value: "featurePlayers" },
@@ -49,22 +42,11 @@ const FEATURES = [
   { kicker: "featureLocalKicker", value: "featureLocal" },
 ];
 
-const HOW_STEPS = [
-  { title: "howStep1Title", body: "howStep1Body" },
-  { title: "howStep2Title", body: "howStep2Body" },
-  { title: "howStep3Title", body: "howStep3Body" },
-  { title: "howStep4Title", body: "howStep4Body", optional: true },
+const SCOREPAD_STEPS = [
+  { title: "howStep1Title", body: "howStep1Body", top: 6, bottom: 3 },
+  { title: "howStep2Title", body: "howStep2Body", top: 3, bottom: 8 },
+  { title: "howStep3Title", body: "howStep3Body", top: 8, bottom: 4 },
 ];
-
-// The last bone is the optional step: it waits a beat, then tips a little less.
-const HOW_TRAIN = [
-  { top: 6, bottom: 3, rest: 36 },
-  { top: 3, bottom: 5, rest: 38 },
-  { top: 8, bottom: 4, rest: 40 },
-  { top: 5, bottom: 1, rest: 32, apart: true },
-];
-
-const TRAIN_SIZE = 36;
 
 const FOOTER_LINKS = [
   { href: "/privacy", key: "privacyLink" },
@@ -92,11 +74,6 @@ const ANDROID_DISABLED = ANDROID_APP_URL == null;
 /** Same side inset as the site header so home sections share one left edge. */
 const PAGE_INSET = { xs: 1.5, sm: 2, md: 2.5 };
 const PAGE_GAP = { xs: 5, md: 6 };
-
-const SECTION_LABEL_SX = {
-  color: "text.secondary",
-  mb: 2,
-};
 
 function StoreLinkRow({
   t,
@@ -250,7 +227,7 @@ function InlineQrStamp({ href, label, comingSoon = false, onOpen }) {
   );
 }
 
-function SideActions({ sideId, t, onShowQr, apkHref }) {
+function SideActions({ sideId, t, onShowQr, apkHref, onImport }) {
   switch (sideId) {
     case "phone":
       return (
@@ -312,17 +289,20 @@ function SideActions({ sideId, t, onShowQr, apkHref }) {
       );
     case "web":
       return (
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <InlineQrStamp
-            href={SITE_URL}
-            label={t("qrShowAria", { name: t("qrWebsite") })}
-            onOpen={() =>
-              onShowQr({ title: t("qrWebsite"), href: SITE_URL })
-            }
-          />
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t("homeWebQrHint")}
-          </Typography>
+        <Stack spacing={1.5} alignItems="flex-start">
+          <Button onClick={onImport} variant="outlined" startIcon={<CloudUploadOutlined />}>
+            {t("howToUseSaveTitle")}
+          </Button>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <InlineQrStamp
+              href={SITE_URL}
+              label={t("qrShowAria", { name: t("qrWebsite") })}
+              onOpen={() => onShowQr({ title: t("qrWebsite"), href: SITE_URL })}
+            />
+            <Typography variant="body2" color="text.secondary">
+              {t("homeWebQrHint")}
+            </Typography>
+          </Stack>
         </Stack>
       );
     default: {
@@ -338,11 +318,10 @@ function FeatureRow({ t }) {
       sx={{
         display: "grid",
         gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-        width: "100%",
-        maxWidth: 480,
-        alignSelf: { xs: "center", md: "flex-start" },
+        gridColumn: "1 / -1",
         borderTop: "1px solid",
         borderColor: "divider",
+        pt: { xs: 1.25, md: 1.5 },
       }}
     >
       {FEATURES.map((item, index) => (
@@ -350,10 +329,8 @@ function FeatureRow({ t }) {
           key={item.kicker}
           sx={{
             minWidth: 0,
-            py: 1.25,
-            pl: { xs: 1, md: index === 0 ? 0 : 1.75 },
-            pr: { xs: 1, md: 1.5 },
-            textAlign: { xs: "center", md: "left" },
+            pl: index === 0 ? 0 : { xs: 1, md: 2 },
+            pr: 1,
             borderLeft: index === 0 ? "none" : "1px solid",
             borderColor: "divider",
           }}
@@ -361,7 +338,7 @@ function FeatureRow({ t }) {
           <Typography
             variant="overline"
             component="p"
-            sx={{ color: "text.disabled", lineHeight: 1.4, mb: 0.35 }}
+            sx={{ color: "text.secondary", lineHeight: 1.4, mb: 0.35 }}
           >
             {t(item.kicker)}
           </Typography>
@@ -382,148 +359,58 @@ function FeatureRow({ t }) {
   );
 }
 
-function FallingTrain() {
-  const reduceMotion = useReducedMotion();
-
-  return (
-    <Box
-      aria-hidden
-      sx={{
-        position: "relative",
-        display: "grid",
-        gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-        alignItems: "end",
-        height: { xs: 84, md: 100 },
-        mb: { xs: 2.5, md: 3 },
-      }}
-    >
-      <Box
-        sx={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: "1px",
-          backgroundColor: (theme) => alpha(theme.palette.grey[600], 0.22),
-        }}
-      />
-      {HOW_TRAIN.map((tile, index) => {
-        const apart = Boolean(tile.apart);
-        const rest = tile.rest;
-        return (
-          <Box
-            key={`${tile.top}-${tile.bottom}`}
-            sx={{
-              display: "flex",
-              alignItems: "flex-end",
-              pl: apart ? { xs: 0.5, md: 2 } : 0,
-              height: "100%",
-            }}
-          >
-            <motion.div
-              style={{ transformOrigin: "100% 100%" }}
-              initial={{ rotate: reduceMotion ? rest : 0 }}
-              whileInView={{
-                rotate: reduceMotion ? rest : [0, rest + 8, rest],
-              }}
-              viewport={{ once: true, amount: 0.6 }}
-              transition={
-                reduceMotion
-                  ? { duration: 0 }
-                  : {
-                      delay: index * 0.18 + (apart ? 0.2 : 0),
-                      duration: 0.55,
-                      times: [0, 0.72, 1],
-                      ease: ["easeIn", "easeOut"],
-                    }
-              }
-            >
-              <DominoTile
-                top={tile.top}
-                bottom={tile.bottom}
-                size={TRAIN_SIZE}
-              />
-            </motion.div>
-          </Box>
-        );
-      })}
-    </Box>
-  );
-}
-
 function HowItWorks({ t }) {
-  const reduceMotion = useReducedMotion();
-
   return (
-    <Box>
-      <Typography
-        variant="overline"
-        component="p"
-        sx={SECTION_LABEL_SX}
-      >
+    <Box component="section" aria-labelledby="scorepad-steps-title">
+      <Typography id="scorepad-steps-title" component="h2" variant="h3" sx={{ mb: 2 }}>
         {t("howItWorksTitle")}
       </Typography>
-
-      <FallingTrain />
-
       <Box
+        component="ol"
+        role="list"
         sx={{
           display: "grid",
-          gap: 2,
-          gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(2, minmax(0, 1fr))",
-            lg: "repeat(4, minmax(0, 1fr))",
-          },
+          gap: { xs: 2, sm: 3 },
+          gridTemplateColumns: { sm: "repeat(3, minmax(0, 1fr))" },
+          listStyle: "none",
+          m: 0,
+          p: 0,
         }}
       >
-        {HOW_STEPS.map((step, index) => (
-          <motion.div
-            key={step.title}
-            initial={{ y: reduceMotion ? 0 : 12 }}
-            whileInView={{ y: 0 }}
-            viewport={{ once: true, amount: 0.4 }}
-            transition={{
-              duration: reduceMotion ? 0 : 0.45,
-              delay: reduceMotion ? 0 : 0.14 + index * 0.18,
-              ease: [0.22, 1, 0.36, 1],
+        {SCOREPAD_STEPS.map(({ title, body, top, bottom }) => (
+          <Box
+            key={title}
+            component="li"
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "56px minmax(0, 1fr)", sm: "1fr" },
+              gap: { xs: 1.5, sm: 1 },
+              position: "relative",
+              "&:not(:last-of-type)::before": {
+                content: '""',
+                position: "absolute",
+                top: { xs: 12, sm: 13 },
+                bottom: { xs: -19, sm: "auto" },
+                left: { xs: 24, sm: 48 },
+                right: { sm: -24 },
+                width: { xs: "1px", sm: "auto" },
+                height: { sm: "1px" },
+                bgcolor: "divider",
+              },
             }}
           >
-            {step.optional ? (
-              <Typography
-                variant="overline"
-                sx={{
-                  display: "block",
-                  color: "secondary.main",
-                  mb: 0.5,
-                }}
-              >
-                {t("howStep4Badge")}
+            <Box sx={{ position: "relative", pt: 0.25 }}>
+              <DominoTile top={top} bottom={bottom} size={24} orientation="horizontal" />
+            </Box>
+            <Box>
+              <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700, mb: 0.35 }}>
+                {t(title)}
               </Typography>
-            ) : (
-              <Typography
-                sx={{
-                  fontFamily: (theme) => theme.typography.h2.fontFamily,
-                  fontWeight: 700,
-                  fontSize: 28,
-                  lineHeight: 1,
-                  color: (theme) => alpha(theme.palette.primary.main, 0.28),
-                  mb: 0.75,
-                }}
-              >
-                {String(index + 1).padStart(2, "0")}
+              <Typography variant="body2" color="text.secondary" sx={{ maxWidth: "34ch" }}>
+                {t(body)}
               </Typography>
-            )}
-            <Typography
-              variant="subtitle1"
-              sx={{ color: "text.primary", fontWeight: 600, mb: 0.5 }}
-            >
-              {t(step.title)}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t(step.body)}
-            </Typography>
-          </motion.div>
+            </Box>
+          </Box>
         ))}
       </Box>
     </Box>
@@ -532,14 +419,15 @@ function HowItWorks({ t }) {
 
 function AppVsWebDetails({ t }) {
   const [qr, setQr] = useState(null);
+  const setDataDrawerOpen = useMatchStore((state) => state.setStatsDataDrawerOpen);
   const hasMounted = useHasMounted();
   const apkHref = androidApkHref(
     hasMounted ? window.location.origin : null
   );
 
   return (
-    <Box>
-      <Typography variant="overline" component="p" sx={SECTION_LABEL_SX}>
+    <Box component="section" aria-labelledby="app-and-web-title">
+      <Typography id="app-and-web-title" component="h2" variant="h3" sx={{ mb: 2 }}>
         {t("homeSplitToggleTitle")}
       </Typography>
       <Box
@@ -590,6 +478,7 @@ function AppVsWebDetails({ t }) {
                   t={t}
                   onShowQr={setQr}
                   apkHref={apkHref}
+                  onImport={() => setDataDrawerOpen(true)}
                 />
               </Box>
             </Card>
@@ -619,12 +508,14 @@ function TableBanner({ icon, title, active, activeLabel, onClick, tone = "felt",
     wood: {
       rest: "#bc9453",
       ink: "#fff6dc",
+      activeInk: "#e8c27a",
       background: `linear-gradient(90deg, #082a26 22%, #082a26e0 54%, transparent 84%), #103c34 url(${image}) right center / auto 100% no-repeat`,
       hover: `linear-gradient(90deg, #0d3832 22%, #0d3832e0 54%, transparent 84%), #145046 url(${image}) right center / auto 100% no-repeat`,
     },
     paper: {
       rest: "#c4b296",
       ink: "#241d14",
+      activeInk: "#70451b",
       background: `linear-gradient(90deg, #f6edd9 6%, #f6edd9f2 40%, transparent 70%), url(${image}) right 10px center / auto 92% no-repeat, linear-gradient(145deg, #fffdf8, #e7d3b4)`,
       hover: `linear-gradient(90deg, #efe2c8 6%, #efe2c8f2 40%, transparent 70%), url(${image}) right 10px center / auto 92% no-repeat, linear-gradient(145deg, #fffdf8, #dcc49e)`,
     },
@@ -638,15 +529,16 @@ function TableBanner({ icon, title, active, activeLabel, onClick, tone = "felt",
       startIcon={icon}
       sx={{
         justifyContent: "flex-start",
-        minHeight: 84,
+        minHeight: { xs: 78, sm: 90 },
         pl: 2.25,
         pr: image ? "28%" : 2.25,
         py: 1.5,
         color: face.ink,
         textAlign: "left",
-        fontSize: image ? 15 : 16,
+        fontSize: { xs: 15, sm: 16 },
         fontWeight: 700,
         lineHeight: 1.2,
+        textTransform: "none",
         borderRadius: 2,
         border: "1px solid",
         borderColor: active ? "#c49655" : face.rest,
@@ -666,7 +558,7 @@ function TableBanner({ icon, title, active, activeLabel, onClick, tone = "felt",
       <Box sx={{ minWidth: 0 }}>
         <Box
           component="span"
-          sx={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+          sx={{ display: "block" }}
         >
           {title}
         </Box>
@@ -676,7 +568,7 @@ function TableBanner({ icon, title, active, activeLabel, onClick, tone = "felt",
             sx={{
               display: "block",
               mt: 0.35,
-              color: "#e8c27a",
+              color: face.activeInk ?? face.ink,
               fontSize: 12,
               fontWeight: 700,
               letterSpacing: "0.04em",
@@ -701,170 +593,153 @@ export default function Dashboard({
   // Persist only after mount so SSR HTML matches the first client paint.
   const matchInProgress = hasMounted && isGameStarted;
   const play3DInProgress = hasMounted && readPlaySession("3d") != null;
+  const heroLead = t("heroTitleLead");
+  const heroFinish = t("heroTitleFinish");
 
   return (
     <Container
       maxWidth="lg"
       disableGutters
-      sx={{ px: PAGE_INSET, py: PAGE_GAP }}
+      sx={{ px: PAGE_INSET, pt: { xs: 2, md: 3.5 }, pb: PAGE_GAP }}
     >
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-      >
-        <Stack spacing={PAGE_GAP}>
+      <Stack spacing={PAGE_GAP}>
+        <Box
+          component="section"
+          aria-labelledby="home-title"
+          sx={{
+            "--hero-title-size": {
+              xs: "clamp(2.15rem, 9vw, 3.6rem)",
+              md: "clamp(3.1rem, 5.4vw, 4.5rem)",
+            },
+            "--hero-inset": { xs: "16px", sm: "24px", md: "28px", lg: "32px" },
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "minmax(0, 1fr)",
+              md: "minmax(0, 1.22fr) minmax(0, 0.78fr)",
+            },
+            columnGap: { md: 4, lg: 6 },
+            rowGap: { xs: 2.75, md: 3.5 },
+            alignItems: "center",
+            mx: { xs: -1, sm: -1.5, lg: -2 },
+            px: "var(--hero-inset)",
+            py: { xs: 2, sm: 3, md: 3.5, lg: 4 },
+            bgcolor: "background.paper",
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: { xs: 2.25, md: 3 },
+          }}
+        >
           <Box
             sx={{
-              display: "grid",
-              gap: PAGE_GAP,
-              alignItems: "center",
-              gridTemplateColumns: { xs: "1fr", md: "1.15fr 0.85fr" },
+              // A letter can swing sideways by nearly its full height.
+              "--letter-clearance": "max(0px, calc(var(--hero-title-size) - var(--hero-inset)))",
+              minWidth: 0,
+              pl: "var(--letter-clearance)",
+              pr: { xs: "var(--letter-clearance)", md: 0 },
             }}
           >
-            <Stack spacing={2.5}>
-              <Stack
-                direction="row"
-                spacing={-0.5}
-                justifyContent={{ xs: "center", md: "flex-start" }}
-              >
-                {HERO_TILES.map((tile, i) => (
-                  <motion.div
-                    key={`${tile.top}-${tile.bottom}`}
-                    initial={{ opacity: 0, y: 18, rotate: 0 }}
-                    animate={{ opacity: 1, y: 0, rotate: tile.rotate }}
-                    transition={{
-                      duration: 0.45,
-                      delay: 0.08 * i,
-                      ease: "easeOut",
-                    }}
-                  >
-                    <DominoTile top={tile.top} bottom={tile.bottom} size={38} />
-                  </motion.div>
-                ))}
-              </Stack>
-
-              <Stack spacing={1.5}>
-                <Typography
-                  variant="h2"
-                  sx={{
-                    color: "text.primary",
-                    textAlign: { xs: "center", md: "left" },
-                  }}
-                >
-                  {t("heroTitle")}
-                </Typography>
-                <Typography
-                  variant="body1"
-                  sx={{ color: "text.secondary", maxWidth: 480 }}
-                >
-                  {t("heroSubtitle")}
-                </Typography>
-              </Stack>
-
-              <FeatureRow t={t} />
-            </Stack>
-
-            <Card
+            <Typography
+              id="home-title"
+              component="h1"
+              variant="h1"
+              aria-label={heroLead + " " + heroFinish}
               sx={{
-                width: "100%",
-                p: { xs: 2.5, sm: 3 },
-                backgroundColor: "background.paper",
-                borderColor: "divider",
+                fontSize: "var(--hero-title-size)",
+                lineHeight: 1.04,
+                letterSpacing: "-0.045em",
+                mb: 1.75,
               }}
             >
-              <Stack spacing={2.5}>
-                <Stack spacing={1}>
-                  <Typography variant="h5" sx={{ color: "text.primary" }}>
-                    {t("readyTitle")}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    sx={{ color: "text.secondary" }}
-                  >
-                    {t("readyBody")}
-                  </Typography>
-                </Stack>
-
-                <Stack spacing={1.5}>
-                  <TableBanner
-                    icon={<ViewInArOutlined />}
-                    title={t(play3DInProgress ? "playWithBotsContinueCta" : "playWithBots")}
-                    active={play3DInProgress}
-                    activeLabel={t("playNowPlaying")}
-                    onClick={onPlayWithBots3D}
-                    tone="wood"
-                    image="/table-3d.webp"
-                  />
-                  <TableBanner
-                    icon={<EditNoteOutlined />}
-                    title={t(matchInProgress ? "continueScoreNotepad" : "scoreNotepad")}
-                    active={matchInProgress}
-                    activeLabel={t("playNowPlaying")}
-                    onClick={onStartScorepad}
-                    tone="paper"
-                    image="/scorepad.webp"
-                  />
-                </Stack>
-              </Stack>
-            </Card>
+              <Box
+                component="span"
+                aria-hidden="true"
+                sx={{ display: "block", color: "primary.dark" }}
+              >
+                <DominoLettering
+                  text={heroLead}
+                  area="self"
+                  push={0}
+                  delay={0.06}
+                  hold={0.65}
+                  damping={0.72}
+                  shade={0.24}
+                />
+              </Box>
+              <Box component="span" aria-hidden="true" sx={{ display: "block" }}>
+                {heroFinish}
+              </Box>
+            </Typography>
+            <Typography variant="body1" color="text.secondary" sx={{ maxWidth: "44ch" }}>
+              {t("heroSubtitle")}
+            </Typography>
           </Box>
 
-          <HowItWorks t={t} />
+          <Stack role="group" aria-label={t("readyTitle")} spacing={1.25}>
+            <TableBanner
+              icon={<ViewInArOutlined />}
+              title={t(play3DInProgress ? "playWithBots3DContinue" : "playWithBots3D")}
+              active={play3DInProgress}
+              activeLabel={t("playNowPlaying")}
+              onClick={onPlayWithBots3D}
+              tone="wood"
+              image="/table-3d.webp"
+            />
+            <TableBanner
+              icon={<EditNoteOutlined />}
+              title={t(matchInProgress ? "continueScoreNotepad" : "scoreNotepad")}
+              active={matchInProgress}
+              activeLabel={t("playNowPlaying")}
+              onClick={onStartScorepad}
+              tone="paper"
+              image="/scorepad.webp"
+            />
+          </Stack>
 
-          <AppVsWebDetails t={t} />
+          <FeatureRow t={t} />
+        </Box>
 
-          <Stack spacing={1.5} alignItems="center">
-            <Typography
-              variant="overline"
-              sx={{ color: "text.disabled" }}
-            >
-              {t("madeForTheTable")}
-            </Typography>
-            <Stack
-              direction="row"
-              spacing={1.5}
-              alignItems="center"
-              justifyContent="center"
-              flexWrap="wrap"
-              useFlexGap
-            >
-              {FOOTER_LINKS.map(({ href, key }, index) => (
-                <Stack
-                  key={href}
-                  direction="row"
-                  spacing={1.5}
-                  alignItems="center"
-                >
-                  {index > 0 && (
-                    <Typography
-                      component="span"
-                      variant="caption"
-                      sx={{ color: "text.disabled" }}
-                    >
-                      ·
-                    </Typography>
-                  )}
-                  <Typography
-                    component={Link}
-                    href={href}
-                    transitionTypes={["nav-forward"]}
-                    variant="caption"
-                    sx={{
-                      color: "text.disabled",
-                      textDecoration: "underline",
-                      textUnderlineOffset: 2,
-                      "&:hover": { color: "text.secondary" },
-                    }}
-                  >
-                    {t(key)}
+        <HowItWorks t={t} />
+
+        <AppVsWebDetails t={t} />
+
+        <Stack spacing={1.5} alignItems="center">
+          <Typography variant="overline" sx={{ color: "text.disabled" }}>
+            {t("madeForTheTable")}
+          </Typography>
+          <Stack
+            direction="row"
+            spacing={1.5}
+            alignItems="center"
+            justifyContent="center"
+            flexWrap="wrap"
+            useFlexGap
+          >
+            {FOOTER_LINKS.map(({ href, key }, index) => (
+              <Stack key={href} direction="row" spacing={1.5} alignItems="center">
+                {index > 0 && (
+                  <Typography component="span" variant="caption" sx={{ color: "text.disabled" }}>
+                    ·
                   </Typography>
-                </Stack>
-              ))}
-            </Stack>
+                )}
+                <Typography
+                  component={Link}
+                  href={href}
+                  transitionTypes={["nav-forward"]}
+                  variant="caption"
+                  sx={{
+                    color: "text.disabled",
+                    textDecoration: "underline",
+                    textUnderlineOffset: 2,
+                    "&:hover": { color: "text.secondary" },
+                  }}
+                >
+                  {t(key)}
+                </Typography>
+              </Stack>
+            ))}
           </Stack>
         </Stack>
-      </motion.div>
+      </Stack>
     </Container>
   );
 }
