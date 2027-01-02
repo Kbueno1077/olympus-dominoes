@@ -3,6 +3,7 @@ import Link from "next/link";
 import { APP_UI_SIGNATURE, WRITING_APP_VERSION } from "@/lib/analytics/dbMeta";
 import { SCHEMA_VERSION } from "@/lib/analytics/schemaVersion";
 import { CHANGELOG } from "@/lib/changelog/releases";
+import ReleaseNavigation from "./ReleaseNavigation";
 
 export const metadata: Metadata = {
   title: "Changelog | Olympus Dominoes",
@@ -21,87 +22,95 @@ function formatDate(iso: string | null): string | null {
   }).format(date);
 }
 
+const releases = CHANGELOG.map((release) => {
+  const isUnreleased = release.version === "unreleased";
+  return {
+    ...release,
+    id: isUnreleased ? "unreleased" : `v${release.version}`,
+    label: isUnreleased ? "Unreleased" : `v${release.version}`,
+    schema: release.schema ?? (isUnreleased ? SCHEMA_VERSION : null),
+    dateLabel:
+      release.version === WRITING_APP_VERSION ? formatDate(release.date) : null,
+  };
+});
+
 export default function ChangelogPage() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-      <p className="mb-6 text-sm text-[rgb(var(--text-muted))]">
+    <article
+      aria-labelledby="changelog-title"
+      className="mx-auto grid w-full max-w-[60rem] gap-y-6 px-4 pb-10 pt-6 text-text sm:px-8 sm:pt-10 lg:grid-cols-[9rem_minmax(0,1fr)] lg:gap-x-10"
+    >
+      <header className="border-0 border-b border-solid border-[rgb(var(--border))] pb-5 lg:col-start-2">
         <Link
           href="/"
           transitionTypes={["nav-back"]}
-          className="underline decoration-[rgb(var(--border))] underline-offset-2 hover:text-[rgb(var(--primary))]"
+          className="inline-flex text-sm font-medium text-primary no-underline underline-offset-4 hover:underline"
         >
           ← Olympus Dominoes
         </Link>
-      </p>
+        <h1
+          id="changelog-title"
+          className="mb-2 mt-3 font-serif text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl"
+        >
+          Changelog
+        </h1>
+        <p className="m-0 max-w-prose leading-relaxed text-muted">
+          What changed for you on the companion website — new features, UI
+          tweaks, and removals — version by version.
+        </p>
+        <p className="mb-0 mt-3 text-xs font-medium text-muted">
+          {APP_UI_SIGNATURE} · schema {SCHEMA_VERSION}
+        </p>
+      </header>
 
-      <article className="space-y-10 text-[rgb(var(--text))]">
-        <header className="space-y-2 border-b border-[rgb(var(--border))] pb-6">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Changelog
-          </h1>
-          <p className="leading-relaxed text-[rgb(var(--text-muted))]">
-            What changed for you on the companion website — new features, UI
-            tweaks, and removals — version by version.
-          </p>
-          <p className="text-xs font-medium tracking-wide text-[rgb(var(--text-muted))]">
-            {APP_UI_SIGNATURE} · schema {SCHEMA_VERSION}
-          </p>
-        </header>
+      <ReleaseNavigation
+        releases={releases.map(({ id, label }) => ({ id, label }))}
+      />
 
-        <ol className="space-y-10">
-          {CHANGELOG.map((release) => {
-            const isUnreleased = release.version === "unreleased";
-            const isCurrent = release.version === WRITING_APP_VERSION;
-            const dateLabel = isCurrent ? formatDate(release.date) : null;
-            const schema =
-              release.schema ?? (isUnreleased ? SCHEMA_VERSION : null);
-
-            return (
-              <li
-                key={release.version}
-                id={isUnreleased ? "unreleased" : `v${release.version}`}
-                className="scroll-mt-24"
-              >
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h2 className="text-xl font-semibold tracking-tight">
-                      {isUnreleased ? "Unreleased" : `v${release.version}`}
-                    </h2>
-                    {schema != null ? (
-                      <span className="text-sm text-[rgb(var(--text-muted))]">
-                        schema {schema}
-                      </span>
-                    ) : null}
-                    {dateLabel && (
-                      <time
-                        dateTime={release.date ?? undefined}
-                        className="text-sm text-[rgb(var(--text-muted))]"
-                      >
-                        {dateLabel}
-                      </time>
-                    )}
-                  </div>
-
-                  <p className="leading-relaxed text-[rgb(var(--text-muted))]">
-                    {release.summary}
-                  </p>
-
-                  <ul className="list-disc space-y-2 pl-5 leading-relaxed text-[rgb(var(--text-muted))]">
-                    {release.highlights.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              </li>
-            );
-          })}
+      <div className="min-w-0 lg:col-start-2 lg:row-start-2">
+        <ol role="list" className="m-0 list-none p-0">
+          {releases.map((release) => (
+            <li
+              key={release.id}
+              className="border-0 border-b border-solid border-[rgb(var(--border))] py-6 first:pt-0"
+            >
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h2
+                  id={release.id}
+                  tabIndex={-1}
+                  className="m-0 scroll-mt-[calc(var(--app-header-height,64px)+1.5rem)] font-serif text-2xl font-bold tracking-tight target:text-primary"
+                >
+                  {release.label}
+                </h2>
+                {release.dateLabel && (
+                  <time
+                    dateTime={release.date ?? undefined}
+                    className="text-sm text-muted"
+                  >
+                    {release.dateLabel}
+                  </time>
+                )}
+                {release.schema != null && (
+                  <span className="text-xs text-muted">schema {release.schema}</span>
+                )}
+              </div>
+              <p className="mb-2 mt-3 font-medium leading-relaxed text-text">
+                {release.summary}
+              </p>
+              <ul className="m-0 list-disc space-y-1.5 pl-5 leading-relaxed text-muted marker:text-primary">
+                {release.highlights.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </li>
+          ))}
         </ol>
 
-        <p className="border-t border-[rgb(var(--border))] pt-6 text-sm text-[rgb(var(--text-muted))]">
+        <p className="m-0 pt-5 text-sm text-muted">
           Release notes start at 4.1.0 (August 2026). Earlier updates were not
           numbered the same way.
         </p>
-      </article>
-    </div>
+      </div>
+    </article>
   );
 }

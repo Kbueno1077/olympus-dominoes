@@ -51,9 +51,10 @@ const en = {
   setDoubleSix: "Double six · 28",
 
   // Dashboard
-  heroTitle: "Keep score, not arguments",
+  heroTitleLead: "Keep score,",
+  heroTitleFinish: "not arguments",
   heroSubtitle:
-    "A clean scorepad for Cuban dominoes. Set the table, tally each hand, and let the app call the winner.",
+    "Play Cuban dominoes against bots in 3D, or keep score for a game at your own table.",
   featurePlayersKicker: "Table",
   featurePlayers: "2 to 4 players",
   featureModesKicker: "Play",
@@ -118,6 +119,11 @@ const en = {
     "This is the companion website to the Olympus Dominoes phone app. Import a save here to see your record bigger — history, charts, rankings. You can also keep a casual scoreboard, or play against bots (that table is better on a bigger screen).",
   howToUseIntroDetail:
     "Home is for bots and a casual notepad. Import a save when you want History, Stats, Compare, and Podium on a bigger screen. The phone app is still the real record.",
+  howToUseQuickStart: "Quick start",
+  howToUseQuickScore: "Keep Score",
+  howToUseQuickImportTitle: "Import",
+  howToUseQuickImport: "Bring your match history over from the phone app.",
+  howToUseGuideTitle: "Explore the guide",
   howToUseSeeHow: "See how",
   howToUseClose: "Close",
   howToUsePhoneTitle: "The phone app",
@@ -126,21 +132,28 @@ const en = {
   howToUsePhoneDetail:
     "Score at the mesa, leave sit-out matches open, and export a backup from Settings when you want the charts on a bigger screen. Android can also install the APK from this site — not Google Play.",
   howToUseWebTitle: "On this site",
-  howToUsePlayTitle: "Play against bots",
+  howToUsePlayTitle: "Play with Bots 3D",
   howToUsePlayBody:
-    "Deal real tiles and play a full table against bots on this device. It works on a phone, but the table is better on a bigger screen — laptop, tablet, or TV.",
+    "Deal the tiles and play against bots at the 3D table. It works on a phone, and you get a better view of the table on a laptop, tablet, or TV.",
   howToUsePlayDetail:
-    "1 vs 1, 2 vs 2, or free-for-all. Double-six can draw; double-nine is block only. Tap a train tile to turn that arm.",
+    "Play 1 vs 1, 2 vs 2, or free-for-all. Double-six can draw; double-nine is block only. Switch between seated and overhead views or drag the corners to tilt the table.",
   howToUseNotepadTitle: "Casual scoreboard",
   howToUseNotepadBody:
     "Need a pad for a live mesa and you only have a browser? Names, partners or free for all, a race to. One game at a time, and it doesn’t touch your league.",
   howToUseNotepadDetail:
     "Pick 2–4 players, partners or free-for-all, and a race to. Tally leftover pips after each hand. End the game when a side hits it. This pad is throwaway — it does not write your league.",
-  howToUseSaveTitle: "See it bigger",
+  howToUseSaveTitle: "Import a save",
   howToUseSaveBody:
     "On the phone: Settings → Export. Drop the CSV into Analytics here. History, Stats, Leaderboard, Compare, and Podium open that same save on a bigger screen, with charts. Nothing is sent to a server.",
   howToUseSaveDetail:
     "The file stays in this browser. You can keep more than one save and switch between them. Nothing is uploaded.",
+  howToUseExportStepTitle: "Export from your phone",
+  howToUseExportStepBody: "In the phone app, go to Settings → Export and save the CSV.",
+  howToUseImportStepTitle: "Import the CSV",
+  howToUseImportStepBody: "Open Data sets, choose Import New, then select the CSV and name your save.",
+  howToUseStatsStepTitle: "Open your stats",
+  howToUseStatsStepBody: "Use History, Stats, Leaderboard, Comparator, or Podium to explore the same save.",
+  howToUseOpenDataSets: "Open Data sets",
   howToUseLiveWatchTitle: "Watch live",
   howToUseLiveWatchBody:
     "Scan a QR from the phone scorepad to follow a live table in the browser.",
@@ -201,7 +214,7 @@ const en = {
   homeAppBulletScore: "Keep score while you play at the table",
   homeWebTitle: "Web",
   homeWebBulletAnalytics:
-    "Bring in a save to browse History, Stats, Compare, and Podium",
+    "Import a save to browse History, Stats, Compare, and Podium. The file stays in this browser.",
   homeGetAppKicker: "On your phone",
   homeGetAppTitle: "Get the app",
   homeGetAppBody:
@@ -1291,9 +1304,10 @@ const es = {
   setDoubleSix: "Doble seis · 28",
 
   // Dashboard
-  heroTitle: "Anota los puntos, no las discusiones",
+  heroTitleLead: "Anota los puntos,",
+  heroTitleFinish: "no las discusiones",
   heroSubtitle:
-    "Una libreta limpia para el dominó cubano. Arma la mesa, anota cada mano y deja que la app cante al ganador.",
+    "Juega dominó cubano contra bots en 3D o lleva la puntuación de una partida en tu propia mesa.",
   featurePlayersKicker: "Mesa",
   featurePlayers: "De 2 a 4 jugadores",
   featureModesKicker: "Juego",
@@ -1359,6 +1373,11 @@ const es = {
     "Este es el sitio compañero de la app de Olympus Dominoes. Importa un respaldo aquí para ver tu historial más grande — partidas, gráficos, rankings. También puedes anotar una mesa a la ligera, o jugar contra bots (esa mesa se ve mejor en una pantalla grande).",
   howToUseIntroDetail:
     "El inicio es para bots y una libreta casual. Importa un respaldo cuando quieras Historial, Stats, Comparar y Podio en una pantalla grande. La app del teléfono sigue siendo el registro de verdad.",
+  howToUseQuickStart: "Inicio rápido",
+  howToUseQuickScore: "Anotar puntos",
+  howToUseQuickImportTitle: "Importar",
+  howToUseQuickImport: "Trae tu historial de partidas desde la app del teléfono.",
+  howToUseGuideTitle: "Explora la guía",
   howToUseSeeHow: "Ver cómo",
   howToUseClose: "Cerrar",
   howToUsePhoneTitle: "La app del teléfono",
@@ -1367,21 +1386,28 @@ const es = {
   howToUsePhoneDetail:
     "Anota en la mesa, deja partidas en espera abiertas, y exporta un respaldo desde Ajustes cuando quieras los gráficos en una pantalla grande. En Android también puedes instalar el APK desde este sitio — no Google Play.",
   howToUseWebTitle: "En este sitio",
-  howToUsePlayTitle: "Jugar contra bots",
+  howToUsePlayTitle: "Jugar vs bots 3D",
   howToUsePlayBody:
-    "Reparte fichas de verdad y juega una mesa completa contra bots en este dispositivo. Funciona en el teléfono, pero la mesa se ve mejor en una pantalla grande — laptop, tablet o televisor.",
+    "Reparte las fichas y juega contra bots en la mesa 3D. Funciona en el teléfono y la mesa se ve mejor en una laptop, una tableta o un televisor.",
   howToUsePlayDetail:
-    "1 vs 1, 2 vs 2, o todos contra todos. El doble seis puede ir a pozo; el doble nueve es solo bloqueo. Toca una ficha del tren para girar ese brazo.",
+    "Juega 1 vs 1, 2 vs 2 o todos contra todos. El doble seis puede ir a pozo; el doble nueve es solo bloqueo. Cambia entre la vista desde el asiento y la vista desde arriba, o arrastra las esquinas para inclinar la mesa.",
   howToUseNotepadTitle: "Marcador casual",
   howToUseNotepadBody:
     "¿Necesitas una libreta para una mesa en vivo y solo tienes el navegador? Nombres, parejas o todos contra todos, hasta cuántos. Una partida a la vez, y no toca tu liga.",
   howToUseNotepadDetail:
     "Elige 2–4 jugadores, parejas o todos contra todos, y hasta cuántos puntos. Suma los puntos que quedaron después de cada mano. Cierra el juego cuando un lado llega. Esta libreta es de usar y tirar — no escribe tu liga.",
-  howToUseSaveTitle: "Véelo más grande",
+  howToUseSaveTitle: "Importar respaldo",
   howToUseSaveBody:
     "En el teléfono: Ajustes → Exportar. Suelta el CSV en Analítica aquí. Historial, Stats, Clasificación, Comparar y Podio abren ese mismo respaldo en una pantalla grande, con gráficos. Nada se envía a un servidor.",
   howToUseSaveDetail:
     "El archivo se queda en este navegador. Puedes guardar más de un respaldo y cambiar entre ellos. Nada se sube.",
+  howToUseExportStepTitle: "Exporta desde tu teléfono",
+  howToUseExportStepBody: "En la app del teléfono, ve a Ajustes → Exportar y guarda el CSV.",
+  howToUseImportStepTitle: "Importa el CSV",
+  howToUseImportStepBody: "Abre Conjuntos de datos, toca Importar nuevo, elige el CSV y ponle un nombre al respaldo.",
+  howToUseStatsStepTitle: "Abre tus estadísticas",
+  howToUseStatsStepBody: "Usa Historial, Estadísticas, Clasificación, Comparador o Podio para explorar el mismo respaldo.",
+  howToUseOpenDataSets: "Abrir conjuntos de datos",
   howToUseLiveWatchTitle: "Watch en vivo",
   howToUseLiveWatchBody:
     "Escanea un QR desde la libreta del teléfono para seguir una mesa en vivo en el navegador.",
@@ -1442,7 +1468,7 @@ const es = {
   homeAppBulletScore: "Anota mientras juegas en la mesa",
   homeWebTitle: "Web",
   homeWebBulletAnalytics:
-    "Trae un respaldo para mirar Historial, Stats, Comparar y Podio",
+    "Importa un respaldo para ver Historial, Estadísticas, Comparador y Podio. El archivo se queda en este navegador.",
   homeGetAppKicker: "En el teléfono",
   homeGetAppTitle: "Consigue la app",
   homeGetAppBody:
